@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo/White.png" alt="The logo of EtherShell" width="300">
+  <img src="logo/Silver-BlackBG.png" alt="The logo of EtherShell" width="300">
 </p>
 
 <h1 align="center">EtherShell</h1>

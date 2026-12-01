@@ -1,7 +1,8 @@
 /**
- * @fileoverview Solidity compiler management and contract compilation
- * @description Manages Solidity compiler versions, compilation settings, and
- * provides functions to compile smart contracts with customizable options.
+ * @fileoverview Solidity compiler commands and compilation.
+ * @description Compiler pool, EVM target, optimizer, flatten, and `build`.
+ * `compInfo` (`getCompilerOptions`) is implemented next to the config object
+ * and re-exported here so the shell import path does not change.
  * @module build
  */
 
@@ -22,6 +23,8 @@ import {
   configFile,
   compConfig
 } from './configSync.js';
+
+export { getCompilerOptions } from './configSync.js';
 
 const save = () => fs.writeFileSync(configPath, JSON.stringify(configFile, null, 2));
 const shortOf = (v) => v.match(/^v(\d+\.\d+\.\d+)/)[1];
@@ -102,11 +105,11 @@ export function currentCompiler() {
 
 /**
  * Configure compiler optimization options
- * @param {boolean} gasOptimizer - Enable or disable gas optimization
- * @param {boolean} viaIR - Enable or disable IR-based code generation
- * @param {number} [optimizerRuns=200] - Number of times the optimizer should run
- * @returns {Object|null} Updated compiler configuration or null on error
- * @throws {Error} If parameters are invalid
+ * @param {boolean} gasOptimizer - Enable or disable gas optimization.
+ * @param {boolean} viaIR - Enable or disable IR-based code generation.
+ * @param {number} [optimizerRuns=200] - Optimizer runs. Ignored by the compiler when the optimizer is off, but still stored.
+ * @returns {null|undefined} `null` when a parameter is invalid (the error is logged).
+ *   `undefined` when the options are written to memory and `config.json`.
  * @example
  * compilerOptions(true, false, 1000);
  */
@@ -149,22 +152,11 @@ export function compilerOptions(gasOptimizer, viaIR, optimizerRuns = 200) {
 }
 
 /**
- * Get current compiler options
- * @returns {Object} Copy of current compiler configuration
- * @example
- * const opts = getCompilerOptions();
- */
-export function getCompilerOptions() {
-  return { ...configFile.compiler };
-}
-
-/**
  * Compile Solidity smart contract(s)
  * @param {string} [fullPath] - Path to contract file or directory. Defaults to './contracts'
  * @param {Array<string>} [selectedContracts] - Array of specific contract names to compile
- * @param {string} [buildPath] - Output directory for compiled artifacts. Defaults to './build'
- * @returns {void}
- * @throws {Error} If no contracts found or compilation fails
+ * @param {string} [buildPath] - Output directory for compiled artifacts. Defaults to the configured compile path.
+ * @returns {Promise<void>} Resolves with no value. Failures are logged, not rejected.
  * @example
  * compile(); // Compile all contracts in './contracts'
  * compile('./contracts/MyToken.sol'); // Compile specific file

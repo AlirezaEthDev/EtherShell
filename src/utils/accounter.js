@@ -1,23 +1,18 @@
 /**
- * @fileoverview Account management utilities
- * @description Internal utilities for managing account arrays, including deletion
- * and information retrieval. Handles synchronization across multiple account arrays.
+ * @fileoverview Account deletion and chain lookups.
+ * @description Internal helpers for the wallet commands. Deletes accounts
+ * across the three live arrays, reads nonce and balance, and writes the
+ * default wallet into config. Does not own the arrays or load the wallet
+ * file at startup.
  * @module accounter
  */
 
-import { allAccounts, accounts, hdAccounts } from '../services/wallet.js';
-import { provider } from '../services/configSync.js';
+import { allAccounts, accounts, hdAccounts } from '../state/accounts.js';
+import { provider, configFile, configPath } from '../services/configSync.js';
 import fs from 'fs';
-import { configFile, configPath } from '../services/configSync.js';
 import { serializeBigInts } from './serialize.js';
-import { w2cObj } from '../services/contracts.js';
-import { returnArrJSON } from './contractStorage.js';
-
-/**
- * The path which in wallets json file will be saved.
- * @type {String}
- */
-const walletJSONPath = './ethershell/wallets.json';
+import { w2cObj } from '../state/walletContracts.js';
+import { walletJSONPath } from './paths.js';
 
 /**
  * Delete account(s) by index
@@ -67,8 +62,11 @@ export function deleteByIndexArr(indices) {
 /**
  * Get account information including balance and nonce
  * @async
- * @param {number|Array<number>} index - Account index or array of indices
- * @returns {Promise<void>}
+ * @param {number|Array<number>} index - One account index, or a list of them.
+ * @returns {Promise<Object|Array<Object>|string|undefined>} One account for a
+ *   single index. For a list, the accounts from lowest index to highest.
+ *   `undefined` when `index` is neither a number nor an array, or when the
+ *   list is empty (an error is logged).
  * @example
  * await getAccountInfo(0);
  * await getAccountInfo([0, 1, 2]);
@@ -100,52 +98,12 @@ export function detectDupWallet(privKeyArr) {
 }
 
 /**
- * Writes/Updates wallets json file
- * @param {Array<string>} walletArr - Account array
- * @example
- * updateWalletJSON([{
-            index: allAccounts.length,
-            address: newAccount.address,
-            privateKey: privKeyArr,
-            type: 'user-imported',
-            contracts: []
-        }]);
- */
-export function updateWalletJSON(walletArr) {
-    const walletObj = serializeBigInts(walletArr);
-    fs.writeFileSync(walletJSONPath, JSON.stringify(walletObj, null, 2));
-}
-
-/**
- * Returns wallets' object from saved json file
- * @returns {Object}
- */
-export function getWalletJSON() {
-    return returnArrJSON(walletJSONPath);
-}
-
-export function updateAccountMemory(allAccArr) {
-    let memAccArr = [];
-    let memHDAccArr = [];
-    for(let i = 0; i < allAccArr.length; i++) {
-        if(allAccArr[i].phrase) {
-            memHDAccArr.push(allAccArr[i])
-        } else {
-            memAccArr.push(allAccArr[i]);
-        }
-    }
-    return {
-        memAccArr,
-        memHDAccArr
-    }
-}
-
-/**
  * Get information for multiple accounts (internal)
  * @private
  * @async
- * @param {Array<number>} _indices - Array of account indices
- * @returns {Promise<void>}
+ * @param {Array<number>} _indices - Account indexes.
+ * @returns {Promise<Array<Object>|string|undefined>} Account info from the
+ *   lowest index to the highest. `undefined` when the list is empty.
  */
 async function _getAccArrInfo(_indices) {
     if (!_indices || !_indices.length) {
@@ -154,11 +112,17 @@ async function _getAccArrInfo(_indices) {
     }
 
     // Sort indices in descending order to avoid shifting issues
-    const sortedIndices = [..._indices].sort((a, b) => b - a);
+    const sortedIndices = [..._indices].sort((a, b) => a - b);
     
-    // Delete each index from highest to lowest
+    // Return each wallet from lowest index to highest
+    let walletInfoArr = [];
     for (const index of sortedIndices) {
-        await _getAccountInfo(index);
+        walletInfoArr.push(await _getAccountInfo(index));
+    }
+    if (!walletInfoArr) {
+        return `There are not such wallets!`;
+    } else {
+        return walletInfoArr;
     }
 }
 
@@ -166,8 +130,9 @@ async function _getAccArrInfo(_indices) {
  * Get information for a single account (internal)
  * @private
  * @async
- * @param {number} _index - Account index
- * @returns {Promise<void>}
+ * @param {number} _index - Account index in `allAccounts`.
+ * @returns {Promise<Object>} Account fields plus `nonce` and `balance`.
+ *   HD accounts also include `phrase`, `path`, and `depth`.
  */
 async function _getAccountInfo(_index) {
     const accInfo = {

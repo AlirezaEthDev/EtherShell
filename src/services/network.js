@@ -5,21 +5,21 @@
  * @module network
  */
 
-import { changeProvider } from '../utils/configFileUpdate.js';
-import { 
+import {
     currentUrl,
     setCurrentUrl,
     provider,
     setProvider,
-    defaultUrl
+    defaultUrl,
+    changeProvider
 } from './configSync.js';
 
 /**
  * Set a new network provider
  * @async
- * @param {string} url - The JSON-RPC endpoint URL
- * @returns {Promise<void>}
- * @throws {Error} If connection to the network fails
+ * @param {string} url - JSON-RPC endpoint URL.
+ * @returns {Promise<{URL: string, name: string, chainId: bigint}|undefined>}
+ *   Connected network, or `undefined` when the connection fails (the error is logged).
  * @example
  * await set('https://mainnet.infura.io/v3/YOUR-PROJECT-ID');
  */
@@ -43,10 +43,11 @@ export async function set(url){
 /**
  * Get current network information
  * @async
- * @returns {Promise<void>}
- * @throws {Error} If unable to retrieve network information
+ * @returns {Promise<{URL: string, name: string, chainId: bigint}|undefined>}
+ *   Current network, or `undefined` when the provider cannot be queried
+ *   (the error is logged).
  * @example
- * await get(); // Logs: { URL: '...', name: 'mainnet', chainId: 1n }
+ * await get(); // { URL: '...', name: 'mainnet', chainId: 1n }
  */
 export async function get(){
     try{
@@ -63,10 +64,12 @@ export async function get(){
 }
 
 /**
- * Get default network URL
- * @returns {void}
+ * Get the built-in default network URL.
+ * This is not the saved endpoint. It is always the local-node default.
+ * @returns {{URL: string}|undefined} `{ URL: defaultUrl }`, or `undefined`
+ *   if reading it throws (the error is logged).
  * @example
- * getDefault(); // Logs: { URL: 'http://127.0.0.1:8545' }
+ * getDefault(); // { URL: 'http://127.0.0.1:8545' }
  */
 export function getDefault(){
     try{

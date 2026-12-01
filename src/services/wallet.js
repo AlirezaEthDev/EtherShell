@@ -1,8 +1,9 @@
 /**
- * @fileoverview Ethereum wallet management utilities
- * @description Manages Ethereum wallets including creation, import, and deletion
- * of both regular wallets and HD (Hierarchical Deterministic) wallets. Supports
- * importing private keys, generating new wallets, and connecting to node-managed accounts.
+ * @fileoverview Ethereum wallet commands.
+ * @description Creates, imports, deletes, and inspects regular and HD wallets,
+ * including node-managed accounts derived from the public local-node mnemonic.
+ * Live arrays live in `state/accounts.js` and are re-exported here.
+ * Wallet-file helpers live in `utils/storage.js`.
  * @module wallet
  */
 
@@ -13,38 +14,16 @@ import {
     deleteByIndexArr, 
     getAccountInfo, 
     detectDupWallet,
-    updateWalletJSON,
-    getWalletJSON,
-    updateAccountMemory,
     setDefaultAccount
  } from '../utils/accounter.js';
- import { w2CJSONPath } from '../utils/contractStorage.js';
- import { w2cObj } from './contracts.js';
- import fs from 'fs';
- import { serializeBigInts } from '../utils/serialize.js';
+import { w2CJSONPath } from '../utils/paths.js';
+import { updateWalletJSON } from '../utils/storage.js';
+import { w2cObj } from '../state/walletContracts.js';
+import { allAccounts, accounts, hdAccounts } from '../state/accounts.js';
+import fs from 'fs';
+import { serializeBigInts } from '../utils/serialize.js';
 
-/**
- * Array containing all accounts (imported, generated, HD, and node-managed)
- * @type {Array<Object>}
- */
-export let allAccounts = getWalletJSON();
-
-/**
- * Array containing only regular accounts (imported and generated)
- * @type {Array<Object>}
- */
-export let accounts = [];
-
-/**
- * Array containing only HD (Hierarchical Deterministic) accounts
- * @type {Array<Object>}
- */
-export let hdAccounts = [];
-
-// Update accounts & hdAccounts arrays
-const { memAccArr, memHDAccArr } = updateAccountMemory(allAccounts);
-accounts = memAccArr;
-hdAccounts = memHDAccArr;
+export { allAccounts, accounts, hdAccounts };
 
 /**
  * Add accounts from private key(s)
@@ -103,7 +82,6 @@ export function addAccounts(privKeyArr) {
 
         return allAccounts.slice(newFrom);
     }
-    setDefaultAccount(allAccounts[0]);
 }
 
 /**
@@ -141,7 +119,6 @@ export function createAccounts(count = 1) {
 
     }
     updateWalletJSON(allAccounts);
-    setDefaultAccount(allAccounts[0]);
     console.info(`!WARNING!\n The generated accounts are NOT safe. Do NOT use them on main net!`);
     return allAccounts.slice(newFrom);
 }
@@ -173,7 +150,6 @@ export function createHD(count = 10) {
         hdAccounts.push(newAccObj);
     }
     updateWalletJSON(allAccounts);
-    setDefaultAccount(allAccounts[0]);
     console.info(`!WARNING!\n The generated accounts are NOT safe. Do NOT use them on main net!`);
     return allAccounts.slice(newFrom);
 }
@@ -209,8 +185,12 @@ export function getHDAccounts() {
 }
 
 /**
- * Delete account(s) by various identifiers
- * @param {number|string|Array<number>|null} accPointer - Account index, address, mnemonic phrase, or array of indices
+ * Delete account(s) by index, address, mnemonic, or a list of indexes.
+ * No argument deletes every account. Exactly one branch runs.
+ * @param {number|string|Array<number>|null} [accPointer] - Index, address,
+ *   mnemonic, or indexes. Omit to delete every account.
+ * @returns {Array<Object>} The accounts that remain.
+ * @throws {string} When the value is not an index, address, mnemonic, or index list.
  * @example
  * deleteAccount(0); // Delete by index
  * deleteAccount('0x1234...'); // Delete by address
@@ -221,25 +201,17 @@ export function getHDAccounts() {
 export function deleteAccount(accPointer) {
     if(!accPointer && accPointer !== 0) {
         deleteByIndex(null);
-    }
-
-    if(typeof accPointer === 'number') {
+    } else if(typeof accPointer === 'number') {
         deleteByIndex(accPointer);
-    }
-
-    if(ethers.isAddress(accPointer)) {
+    } else if(ethers.isAddress(accPointer)) {
         const index = allAccounts.findIndex(wallet => wallet.address === accPointer);
 
         if(index !== -1) {
             deleteByIndex(index);
         }
-    }
-
-    if(Array.isArray(accPointer)) {
+    } else if(Array.isArray(accPointer)) {
         deleteByIndexArr(accPointer);
-    }
-
-    if(ethers.Mnemonic.isValidMnemonic(accPointer)) {
+    } else if(ethers.Mnemonic.isValidMnemonic(accPointer)) {
 
         // Find which accounts to be deleted
         const indicesToDelete = [];
@@ -257,6 +229,8 @@ export function deleteAccount(accPointer) {
         for(let i = 0; i < indicesToDelete.length; i++) {
             deleteByIndex(indicesToDelete[i]);
         }
+    } else {
+        throw `Input ${accPointer} is NOT valid. Valid values are wallet index, address, and mnemonic.`;
     }
     fs.writeFileSync(w2CJSONPath, JSON.stringify(serializeBigInts(w2cObj), null, 2));
     return allAccounts
@@ -469,7 +443,6 @@ function _deriveHDAccounts(phrase, count, type) {
         }
     }
     updateWalletJSON(allAccounts);
-    setDefaultAccount(allAccounts[0]);
     console.info(`!WARNING!\n The generated accounts are NOT safe. Do NOT use them on main net!`);
     return allAccounts.slice(newFrom);
 }

@@ -1,9 +1,21 @@
-import { extractLoadableVersion } from '../utils/builder.js';
-import { allAccounts } from './wallet.js';
+/**
+ * @fileoverview Shell configuration and the active JSON-RPC provider.
+ * @description Loads `ethershell/config.json` on import, creates the provider,
+ * and fills a missing default wallet from the account list. Writes the file
+ * back at the end of import. This module must not import services: account
+ * data comes from `state/accounts.js`, and the version parser is a leaf.
+ * @module configSync
+ */
+
+import { extractLoadableVersion } from '../utils/compilerVersion.js';
+import { allAccounts } from '../state/accounts.js';
 import { serializeBigInts } from '../utils/serialize.js';
 import fs from 'fs';
 import { ethers } from 'ethers';
 import solc from 'solc';
+import { configPath } from '../utils/paths.js';
+
+export { configPath };
 
 // Sync Config Memory with Storage Config:
 /**
@@ -23,12 +35,6 @@ export let currentUrl;
  * @type {ethers.JsonRpcProvider}
  */
 export let provider 
-
-/**
- * Stored config path
- * @type {string}
- */
-export const configPath = './ethershell/config.json';
 
 /**
  * Global compiler configuration state
@@ -144,39 +150,69 @@ if(allAccounts && allAccounts.length > 0) {
 fs.writeFileSync(configPath, JSON.stringify(configFile, null, 2));
 
 /**
- * Changes provider just in memory
- * @param {Object} newProvider 
+ * Replace the in-memory JSON-RPC provider.
+ * Does not write `config.json`. The argument is a URL, despite the name.
+ * @param {string} newProvider - JSON-RPC endpoint URL.
+ * @returns {void}
  */
 export function setProvider(newProvider) {
     provider = new ethers.JsonRpcProvider(newProvider);
 }
 
 /**
- * Changes provider just in memory
- * @param {String} newUrl 
+ * Replace the in-memory network URL.
+ * Does not write `config.json` and does not reconnect.
+ * @param {string} newUrl - JSON-RPC endpoint URL.
+ * @returns {void}
  */
 export function setCurrentUrl(newUrl) {
     currentUrl = newUrl;
 }
 
 /**
- * Changes configFile in memory
- * @param {Object} newConfig 
+ * Replace the in-memory config object.
+ * Does not write `config.json`.
+ * @param {Object} newConfig - Full config object.
+ * @returns {void}
  */
 export function setConfigFile(newConfig) {
     configFile = newConfig;
 }
 
 /**
- * Gets all fields of config file
+ * Return the in-memory config object.
+ * @returns {Object} Provider endpoint, default wallet, and compiler settings.
  */
 export function getConfigInfo() {
     return configFile; 
 }
 
 /**
- * Gets just default account of config file
+ * Return the in-memory default wallet.
+ * @returns {Object} Default wallet record, or `{}` when none is set.
  */
 export function getDefaultAccount() {
     return configFile.defaultWallet;
+}
+
+/**
+ * Copy of the current compiler settings.
+ * Re-exported by the build service as the `compInfo` command.
+ * @returns {Object} Shallow copy of `configFile.compiler`.
+ * @example
+ * const opts = getCompilerOptions();
+ */
+export function getCompilerOptions() {
+  return { ...configFile.compiler };
+}
+
+/**
+ * Persist a new provider endpoint on the config object and in `config.json`.
+ * Does not replace the live provider. {@link setProvider} does that.
+ * @param {string} url - JSON-RPC endpoint URL.
+ * @returns {void}
+ */
+export function changeProvider(url) {
+    configFile.providerEndpoint = url;
+    fs.writeFileSync(configPath, JSON.stringify(configFile, null, 2));
 }

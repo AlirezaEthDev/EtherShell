@@ -4,6 +4,7 @@
  * and artifact generation including ABIs, bytecode, and metadata.
  * @module builder
  */
+
 import { createRequire } from 'module';
 import { pipeline } from 'stream/promises';
 import { Readable } from 'stream';
@@ -11,16 +12,14 @@ import path from 'path';
 import fs from 'fs';
 import solc from 'solc';
 import { check, findImports } from './dir.js';
-import { getCompilerOptions } from '../services/build.js';
+import { getCompilerOptions } from '../services/configSync.js';
+import { extractLoadableVersion } from './compilerVersion.js';
+import { buildJSONPath, compilersDir } from './paths.js';
 import semver from 'semver';
 
-/**
- * The path of build.json to store ABIs & bytecodes paths
- */
-export const buildJSONPath = "./ethershell/build.json";
+export { extractLoadableVersion, buildJSONPath, compilersDir };
 
 const require = createRequire(import.meta.url);
-export const compilersDir = './ethershell/compilers';
 const BIN_URL = 'https://binaries.soliditylang.org/bin';
 const loaded = new Map(); // full version -> solc instance
 const LIST_FILE = () => path.resolve(compilersDir, 'list.json');
@@ -288,22 +287,6 @@ export async function build(fullPath, selectedContracts, buildPath) {
     JSON.stringify(buildObj, null, 2),
     'utf8'
   );
-}
-
-/**
- * Extract loadable version format from full version string
- * @param {string} fullVersion - Full version string (e.g., "0.8.20+commit.a1b79de6.Emscripten.clang")
- * @returns {string} Loadable version format (e.g., "v0.8.20+commit.a1b79de6")
- * @example
- * extractLoadableVersion("0.8.20+commit.a1b79de6.Emscripten.clang"); // "v0.8.20+commit.a1b79de6"
- */
-export function extractLoadableVersion(fullVersion) {
-  // Match version number and commit hash from full version string
-  const match = fullVersion.match(/(\d+\.\d+\.\d+)\+commit\.([a-f0-9]+)/);
-  if (!match) {
-    throw new Error(`Unable to extract version from: ${fullVersion}`);
-  }
-  return `v${match[1]}+commit.${match[2]}`;
 }
 
 /*=========================== HELPER =============================*/

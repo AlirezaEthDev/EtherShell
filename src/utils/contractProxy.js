@@ -1,4 +1,11 @@
-// src/utils/contractProxy.js
+/**
+ * @fileoverview Proxy around an ethers contract.
+ * @description Shell calls can pass `{ from, value, gasLimit, ... }` as the
+ * last argument. `from` switches the signer. A transaction result is waited
+ * on, and decoded logs are attached as `eventValues`.
+ * @module contractProxy
+ */
+
 import { ethers } from 'ethers';
 import { eventOf } from './event.js';
 

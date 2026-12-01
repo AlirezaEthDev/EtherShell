@@ -1,6 +1,10 @@
-<p align="center">
-  <img src="logo/Silver-BlackBG.png" alt="The logo of EtherShell" width="300">
-</p>
+<table align="center">
+  <tr>
+    <td align="center" bgcolor="#0b0d10" style="background-color:#0b0d10;padding:28px 40px;">
+      <img src="logo/logo-text.png" alt="The logo of EtherShell" width="900">
+    </td>
+  </tr>
+</table>
 
 <h1 align="center">EtherShell</h1>
 <h2 align="center">Interactive Ethereum Smart Contract Console</h2>
@@ -72,20 +76,20 @@ An interactive Node.js console for Ethereum smart contract development. Write, c
 ## ✨ Features
 
 - **Interactive REPL Shell** – A Node.js REPL with shell-style commands (`build ./contracts`, `deploy MyToken`) and a custom evaluator that automatically awaits Promise results, so you never type `await`.
-- **Solidity Compilation** – Compile contracts with configurable optimization and `viaIR` options.
+- **Solidity Compilation** – Compile contracts with a compiler pool, per-file version overrides, an EVM target, and configurable optimization and `viaIR` options. Compiler settings are saved in `config.json` and loaded again on the next start.
 - **Smart Contract Deployment** – Deploy contracts to any EVM network using ethers v6.
 - **Contract Registry** – List, add, restore, and remove deployed contracts; records are stored in `./ethershell/contracts.json`.
 - **Contract Restoration** – Recreate previously deployed or added contract proxies in a new session with `restoreContract`.
-- **Wallet Management** – Create, import, and manage wallets (regular & HD wallets, plus node‑managed accounts), and look up the contracts each wallet deployed.
+- **Wallet Management** – Create, import, and manage wallets (regular and HD wallets, plus node-managed accounts derived from the public local-node mnemonic), and look up the contracts each wallet deployed.
 - **Multi‑Network Support** – Switch between blockchain networks with persistent provider configuration.
 - **Contract Proxy Wrapper** – Enhanced contract interaction with a proxy that supports `from`, `value`, gas options, EIP‑1559 fields, and custom data. State-changing calls return the receipt with decoded `eventValues`.
 - **ABI & Bytecode Generation** – Organized artifacts (`artifacts`, `abis`, `bytecode`, `metadata`, `standard-json`) plus aggregated ABI and bytecode files.
 - **Contract Flattening** – Merge a Solidity entry file and its local or `node_modules` imports into one verifiable `.sol` file.
-- **Node Signer Integration** – Connect to node‑managed accounts (Hardhat, Anvil, etc.).
+- **Node Signer Integration** – Derive the well-known Hardhat/Anvil accounts, store their keys locally as `node-managed`, and sign with them.
 - **TypeScript Code Generation** – Auto‑generate TypeScript types from ABIs into a `types/` directory under the build path.
 - **Gas Optimization Controls** – Configure optimizer enable flag, runs, and `viaIR`.
 - **Built-in Directory Commands** – Move around the file system with `where`, `cd`, `ls`, `pushd`, and `popd` without leaving the shell.
-- **Persistent Configuration** – Store provider, default wallet, wallets, and contracts in the `./ethershell` directory.
+- **Persistent Configuration** – Store provider, default wallet, compiler settings, wallets, and contracts in the `./ethershell` directory. Downloaded compilers are cached in `./ethershell/compilers`.
 - **Comprehensive JSDoc** – Rich JSDoc comments for IDE autocompletion and type hints throughout the codebase.
 
 ## 🚀 Quick Start
@@ -126,6 +130,7 @@ EtherShell> contracts
 
 - Optional arguments are shown in `[brackets]` throughout this guide. To skip an optional argument that sits before one you do need, type `undefined`.
 - Paths, names, addresses, and URLs need no quotes. Numbers, `true`, `false`, `null`, and `undefined` are passed as literals.
+- `removeWallet` and `removeContract` are the only commands that turn several bare numbers into one array (`removeContract 1 2` becomes `removeContract([1, 2])`). Every other command that wants an array needs the array written with parentheses, for example `walletInfo([0, 1])`.
 - Type `exit` to leave the shell.
 
 ## 📖 Step‑by‑Step Guide
@@ -149,6 +154,8 @@ EtherShell> defaultChain
 ```
 
 Internally, `chain` updates the in‑memory provider and saves the selected endpoint to `./ethershell/config.json` so it persists between sessions.
+
+`defaultChain` always returns the built-in local URL (`http://127.0.0.1:8545`). It is not the endpoint saved in `config.json`. Use `chainInfo` for the endpoint this session is actually using.
 
 URLs that contain `=` (for example `?key=abc`) cannot be typed this way, because a line containing `=` is run as plain JavaScript. For such an endpoint, use `chain('https://rpc.example/?key=abc')`.
 
@@ -183,7 +190,7 @@ EtherShell> newWallet 5
 
 `newWallet` persists wallets into `./ethershell/wallets.json`. Each call returns only the wallets it just created.
 
-`newWallet`, `newHDWallet`, and `addHDWallet` also reset the default wallet to the wallet at index `0`. Run `changeDefWallet` afterwards if you want a different default.
+`newWallet`, `newHDWallet`, and `addHDWallet` do **not** change the default wallet. At startup EtherShell keeps `defaultWallet` from `config.json` when that record has an address. If no default is saved and at least one wallet is already stored, the wallet at index `0` becomes the default. Run `changeDefWallet` when you want a different one.
 
 #### Import Existing Wallets
 
@@ -193,6 +200,8 @@ EtherShell> addWallet 0xYourPrivateKeyHere
 ```
 
 EtherShell detects duplicate wallets by private key and throws if you attempt to re‑add an existing key. To import several keys in one command, pass them as a JavaScript array of strings: `addWallet(['0xPrivateKey1...', '0xPrivateKey2...'])`.
+
+Imported keys are stored with `type: 'user-imported'`.
 
 #### HD Wallet Management
 
@@ -217,20 +226,25 @@ EtherShell> hdWallets
 [ ... ]
 ```
 
-Each HD account record holds `index`, `address`, `phrase`, `privateKey`, `type`, `path`, and `depth`.
+`newHDWallet` makes a fresh random mnemonic and derives its accounts from that new root. Those accounts are separate from any mnemonic you import yourself. Each HD account record holds `index`, `address`, `phrase`, `privateKey`, `type` (`user-generated`), `path`, and `depth`.
 
-To import an HD wallet from a known mnemonic, the phrase has to be written as a quoted string, so use parentheses: `addHDWallet('word word word ... (12 or 24 words)', 10)`. The second argument is the number of accounts to derive (default 10). Importing the same mnemonic twice throws an error.
+To import an HD wallet from a known mnemonic, the phrase has to be written as a quoted string, so use parentheses: `addHDWallet('word word word ... (12 or 24 words)', 10)`. The second argument is the number of accounts to derive (default 10). The phrase is trimmed and extra spaces are collapsed, then accounts are derived on the standard path `m/44'/60'/0'/0/i` used by MetaMask, Hardhat, and Anvil. Importing the same mnemonic twice throws an error. Imported HD accounts are stored with `type: 'user-imported'` and show up in `hdWallets`.
 
 #### Connect to Node‑Managed Accounts
 
 ```text
-// For Hardhat, Anvil, or other nodes with unlocked accounts
+// For Hardhat, Anvil, or other local nodes that use the public dev mnemonic
 EtherShell> connectWallet
 
-// This adds accounts managed by the node (e.g., Hardhat default accounts)
+// Derive only the first 5 accounts
+EtherShell> connectWallet 5
 ```
 
-Node‑managed accounts have no private key inside EtherShell (`type: 'node-managed'`). `deploy`, `addContract`, `restoreContract`, and the `{ from }` transaction option all build a signer from a private key, so use an imported or generated wallet for them.
+Local nodes do not hand out private keys over JSON-RPC. `connectWallet` derives accounts from the public Hardhat/Anvil mnemonic (`test test test test test test test test test test test junk`) on `m/44'/60'/0'/0/i`, stores the keys, and marks them `type: 'node-managed'`. Because the keys are stored, these accounts can sign `deploy`, `addContract`, `restoreContract`, and `{ from }`. They are still development keys. Do not use them on mainnet.
+
+When `count` is omitted, EtherShell asks the node how many accounts it exposes and derives that many (Hardhat usually reports 20, Anvil 10). If the node cannot be asked, it derives 10. If the node is up but its first account is not the one this mnemonic produces, EtherShell prints a warning: the node was probably started with a different phrase. Import that phrase with `addHDWallet` instead.
+
+Importing this mnemonic twice throws, the same as any other HD import.
 
 #### View Wallets
 
@@ -246,6 +260,9 @@ EtherShell> walletInfo 0
 // or by address
 EtherShell> walletInfo 0x1234...5678
 
+// Several wallets, lowest index first
+EtherShell> walletInfo([0, 2, 1])
+
 // View the default wallet
 EtherShell> defWallet
 
@@ -257,9 +274,9 @@ EtherShell> changeDefWallet 0x1234...5678
 EtherShell> changeDefWallet 0xPrivateKeyHere
 ```
 
-`walletInfo` returns `index`, `address`, `privateKey`, `type`, `nonce`, and `balance` (plus `phrase`, `path`, and `depth` for HD accounts). It needs an index or an address.
+`walletInfo` returns `index`, `address`, `privateKey`, `type`, `nonce`, and `balance` (plus `phrase`, `path`, and `depth` for HD accounts). It needs an index, an address, or an array of indices. An empty call is an error. An array is returned from the lowest index to the highest, and it has to be written with parentheses.
 
-Address lookups compare the text exactly, so type the address in the same form that `wallets` prints (checksummed). `changeDefWallet <index>` and `changeDefWallet <address>` save the default wallet to `config.json`. A private key imported through `changeDefWallet` becomes the default wallet for the session, but this command does not write it to `wallets.json`; use `addWallet` to store it.
+Address lookups on `walletInfo` and `changeDefWallet` compare the text exactly, so type the address in the same form that `wallets` prints (checksummed). `changeDefWallet <index>` and `changeDefWallet <address>` save the default wallet to `config.json`. Index `0` is a real wallet, not "no argument". A private key imported through `changeDefWallet` becomes the default wallet for the session and is kept in memory, but this command does not write it to `wallets.json`; use `addWallet` to store it. A key that is already stored is rejected as a duplicate.
 
 #### Find Contracts Deployed by a Wallet
 
@@ -279,7 +296,7 @@ EtherShell> depContOf 0x1234...5678
 #### Delete Wallets
 
 ```text
-// Delete by index
+// Delete by index (0 deletes only the first wallet)
 EtherShell> removeWallet 0
 
 // Delete by address
@@ -292,9 +309,9 @@ EtherShell> removeWallet 2 3
 EtherShell> removeWallet
 ```
 
-Deletion updates the in‑memory arrays, re-numbers the remaining wallets so indices stay consecutive, removes the wallet's entry from `wallet2contract.json`, and rewrites `./ethershell/wallets.json`. If the removed wallet is the default one, the default entry in `config.json` is also cleared. Run `allWallets` again before using indices after a deletion.
+Deletion updates the in‑memory arrays, re-numbers the remaining wallets so indices stay consecutive, removes that wallet's contract list from `wallet2contract.json`, and rewrites `./ethershell/wallets.json`. If the removed wallet is the default one, the default entry in `config.json` is cleared. Run `allWallets` again before using indices after a deletion.
 
-> **Warning:** `removeWallet` with no argument deletes every wallet.
+> **Warning:** `removeWallet` with no argument deletes every wallet. `removeWallet 0` deletes only index 0.
 
 To delete all accounts derived from a mnemonic, write the phrase as a quoted string: `removeWallet('word word word ...')`.
 
@@ -303,13 +320,34 @@ To delete all accounts derived from a mnemonic, write the phrase as a quoted str
 #### Configure Compiler
 
 ```text
-// View current compiler version (bundled solc if no remote has been loaded)
+// View the default compiler, the pool, and per-file overrides
 EtherShell> compiler
-"0.8.xx+commit....Emscripten.clang"
+{ default: '0.8.29', versions: [ '0.8.29' ], overrides: {} }
 
-// Switch to a different Solidity version
-EtherShell> compUpdate v0.8.29+commit.ab55807c
-Loaded solc version: 0.8.29+commit.ab55807c.Emscripten.clang
+// Download a version, make it the default, and add it to the pool
+EtherShell> compUpdate 0.8.20
+Default compiler: 0.8.20
+
+// Add more compilers without changing the default
+EtherShell> compAdd 0.8.26 0.8.29
+Added solc 0.8.26
+Added solc 0.8.29
+
+// Drop one version from the pool
+EtherShell> compRemove 0.8.26
+
+// Pin one file to a compiler. Call again with no version to clear the pin.
+EtherShell> compOverride ./contracts/Legacy.sol 0.8.20
+EtherShell> compOverride ./contracts/Legacy.sol
+
+// EVM target. No argument prints the current value.
+// 'default' (or null) lets each compiler use its own default.
+EtherShell> compEvm cancun
+evmVersion: cancun
+EtherShell> compEvm
+cancun
+EtherShell> compEvm default
+evmVersion: default (per compiler)
 
 // Configure compilation options: gasOptimizer, viaIR, optimizerRuns
 EtherShell> compOpts true false 1000
@@ -321,7 +359,10 @@ EtherShell> compOpts true false 1000
 // Get current compiler options
 EtherShell> compInfo
 {
-  version: 'v0.8.29+commit.ab55807c',
+  version: 'v0.8.20+commit.a1b79de6',
+  versions: [ 'v0.8.20+commit.a1b79de6', 'v0.8.29+commit.ab55807c' ],
+  overrides: { 'contracts/Legacy.sol': 'v0.8.20+commit.a1b79de6' },
+  evmVersion: null,
   optimizer: true,
   viaIR: false,
   optimizerRuns: 1000,
@@ -330,29 +371,32 @@ EtherShell> compInfo
 
 // Get current config info
 EtherShell> configInfo
-{
-  providerEndpoint: '...',
-  defaultWallet: { ... },
-  compiler: {
-    version: 'v0.8.29+commit.ab55807c',
-    optimizer: false,
-    viaIR: false,
-    optimizerRuns: 200,
-    compilePath: './build'
-  }
-}
 
 // Get default wallet
 EtherShell> defWallet
-{ address: '0x...', ... }
 
 // Change build output path
 EtherShell> compPath ./custom-build
 ```
 
-`compOpts` requires both flags to be `true` or `false`; `optimizerRuns` defaults to `200`. The "Optimizer Runs" line is printed only when the optimizer is enabled.
+`compUpdate` and `compAdd` accept a short version (`0.8.29`) or a full solc id (`v0.8.29+commit.ab55807c`). The first use of a version downloads `soljson` into `./ethershell/compilers`. Later sessions read it from disk.
 
-Compiler settings are mirrored into `config.json` when you change them, but they are **not reloaded at startup**. Each new session starts with the bundled solc, optimizer off, `viaIR` off, 200 runs, and `./build` as the build path. Re-run `compUpdate`, `compOpts`, and `compPath` at the beginning of a session if you need other values. The network endpoint and default wallet are the settings that persist between sessions.
+`build` picks a compiler from the pool that satisfies every `pragma solidity` in the file and its imports, and that can emit the selected `evmVersion`. The default version wins when it qualifies. Otherwise the newest qualifying version is used. A file listed in `overrides` always uses that compiler. If nothing qualifies, the error names the pool and tells you to `compAdd` a version that does.
+
+`compEvm` accepts `homestead`, `tangerineWhistle`, `spuriousDragon`, `byzantium`, `constantinople`, `petersburg`, `istanbul`, `berlin`, `london`, `paris`, `shanghai`, `cancun`, `prague`, `osaka`, and `amsterdam`. Names are case-insensitive. Some names need a new enough solc (`cancun` needs 0.8.24 or newer, `prague` 0.8.27, `osaka` 0.8.29). With no `evmVersion` set, each compiler uses its own default.
+
+`compOpts` requires both flags to be `true` or `false`; `optimizerRuns` defaults to `200` and must be a positive number. The "Optimizer Runs" line is printed only when the optimizer is enabled.
+
+Every compiler command writes `./ethershell/config.json`. The next session reads it back, including a file you edited by hand while EtherShell was closed:
+
+- `compiler.version` — default compiler
+- `compiler.versions` — the pool
+- `compiler.overrides` — per-file pins, keyed by a project-relative path using `/`
+- `compiler.evmVersion` — EVM target, or `null` for each compiler's default
+- `compiler.optimizer`, `viaIR`, `optimizerRuns`
+- `compiler.compilePath`
+
+A missing file, or a missing field, falls back to the bundled solc, optimizer off, `viaIR` off, 200 runs, and `./build`. The solc binary itself is still loaded the first time a build needs that version, not at startup. Editing `config.json` while a session is already open does not change that session. Restart EtherShell to load the file.
 
 #### Compile Contracts
 
@@ -386,7 +430,7 @@ Selecting contracts by name needs a quoted array, so write it with parentheses: 
 
 Besides the files in `build/`, every compilation records the ABI and bytecode location of each contract in `./ethershell/build.json`. `deploy` and `addContract` use this file to find a contract's ABI by name.
 
-`clean` deletes `./build` unless you pass another path. It does not follow the build path set by `compPath`, and it does not touch `./ethershell/build.json`.
+`clean` deletes `./build` unless you pass another path. It does not follow the build path set by `compPath`, and it does not touch `./ethershell/build.json` or `./ethershell/compilers`.
 
 #### Flatten Contracts
 
@@ -456,9 +500,11 @@ EtherShell> deploy MyToken [1000000] 0 http://127.0.0.1:9545
 EtherShell> deploy Counter [] undefined http://127.0.0.1:9545
 ```
 
-After a successful deployment, the contract is available in the shell as a variable named after the contract (for example `MyToken`), and its record is saved in `./ethershell/contracts.json`. The returned object is the deployment transaction with the EtherShell fields `ethershellIndex`, `address`, `name`, `chain`, `deployType`, and decoded `eventValues` added.
+After a successful deployment, the contract is available in the shell as a variable named after the contract (for example `MyToken`), and its record is saved in `./ethershell/contracts.json`. The returned object is the deployment transaction with the EtherShell fields `ethershellIndex`, `address`, `name`, `chain`, `deployType`, and decoded `eventValues` added. `deployType` is `ethershell-deployed`.
 
-ABIs and bytecode are resolved from the paths stored in `./ethershell/build.json` by `build`, unless you pass `abiLocation` and `bytecodeLocation`. The wallet must have a private key.
+ABIs and bytecode are resolved from the paths stored in `./ethershell/build.json` by `build`, unless you pass `abiLocation` and `bytecodeLocation`. The wallet must have a private key. `node-managed` accounts from `connectWallet` do, because they are derived from the public dev mnemonic.
+
+When `walletIndex` is omitted, the default wallet's index is used. Index `0` selects the first wallet. It does not mean "use the default".
 
 Constructor arguments typed on the command line must be numbers or booleans. For string arguments, write the arguments as quoted JavaScript with parentheses: `deploy('MyToken', ['MyTokenName', 'MTK', 1000000], 0)`.
 
@@ -484,13 +530,13 @@ EtherShell> USDT.balanceOf('0x1234...5678')
 1000000000000000000n
 ```
 
-If you omit `walletIndex`, the default wallet is used. If you omit `abiPath`, EtherShell looks up `<contractName>_abi` in `./ethershell/build.json`, so the contract must have been compiled in this project. Adding the same address on the same chain twice throws an error.
+If you omit `walletIndex`, the default wallet is used. If you omit `abiPath`, EtherShell looks up `<contractName>_abi` in `./ethershell/build.json`, so the contract must have been compiled in this project. Adding the same address on the same chain twice throws an error. `deployType` for this command is `pre-deployed`.
 
 All added/deployed contracts are also stored in `./ethershell/contracts.json`.
 
 #### Restore Stored Contracts
 
-Use `restoreContract` after restarting EtherShell to make previously deployed or added contracts available by name again. It takes no arguments and recreates contract proxies from the saved names, addresses, and ABI paths in the contract registry loaded from `./ethershell/contracts.json` at startup. It does not compile or redeploy contracts, send transactions, or restore on-chain state.
+Use `restoreContract` after restarting EtherShell to make previously deployed or added contracts available by name again. It takes no arguments and recreates contract proxies from the saved names, addresses, and ABI paths in the contract registry loaded from `./ethershell/contracts.json` at startup. It does not compile or redeploy contracts, send transactions, or restore on-chain state. Each proxy keeps the index and `deployType` saved on its record.
 
 Start EtherShell from the same project root, then confirm the network and select an existing wallet with a private key before restoring:
 
@@ -499,7 +545,7 @@ Start EtherShell from the same project root, then confirm the network and select
 // Skip this if the saved RPC endpoint already points to the correct network
 EtherShell> chain http://127.0.0.1:8545
 
-// Select an existing imported/generated wallet or HD account
+// Select an existing wallet
 // Replace 0 with the appropriate wallet index
 EtherShell> changeDefWallet 0
 
@@ -515,17 +561,17 @@ EtherShell> MyToken.balanceOf('0x1234...5678')
 **Requirements and behavior:**
 
 - Keep `./ethershell/contracts.json` and the ABI files referenced by its entries. Relative ABI paths are resolved from the current working directory; if you delete or move build artifacts, restore the ABI files at their recorded paths before running the command.
-- Every restored contract uses the current default wallet. The selected account must have a private key; node-managed accounts are not supported by this restoration path.
+- Every restored contract uses the current default wallet. The selected account must have a private key. Accounts created by `connectWallet` qualify, because their keys are stored. A node that was started with a different mnemonic does not: those `node-managed` keys will not match it.
 - **All contracts are attached to the currently selected network.** The command does not switch networks using the stored `chain` or `chainId`, validate them against the active network, or recover a custom RPC URL previously passed to `deploy` or `addContract`. Use this bulk command only when the stored contracts belong to the active network; for a mixed-network registry, attach contracts individually with `addContract <name> <address> <walletIndex> <abiPath> <chainURL>` instead.
 - The command restores all registry entries; it has no contract-name, wallet-index, or network arguments. If the registry is empty it returns `The storage is empty!`. On success, it prints the messages shown above rather than returning a contract list. Use `contracts` to inspect the registry.
-- Restoration uses the registry already loaded in memory. If you manually edit `contracts.json` while EtherShell is running, restart the console to load those changes.
+- Restoration uses the registry already loaded in memory. If you manually edit `contracts.json` while EtherShell is running, restart the console to load those changes. The same is true of a hand-edited `config.json`.
 - Run it once when resuming a session. Repeating it recreates the named proxies and appends contract references to the default wallet's in-memory contract list, but does not add duplicate entries to `contracts.json`. Each run also records the contract again under the wallet in `wallet2contract.json`, so `depContOf` can list a contract more than once. If an entry fails to restore, the command stops at that error; contracts restored before the error remain available.
 
 #### Remove Contracts
 
 ```text
-// Remove one contract record by index
-EtherShell> removeContract 1
+// Remove one contract record by index, including index 0
+EtherShell> removeContract 0
 
 // Remove several records
 EtherShell> removeContract 1 2
@@ -534,11 +580,9 @@ EtherShell> removeContract 1 2
 EtherShell> removeContract
 ```
 
-`removeContract` deletes the selected records from memory, from `./ethershell/contracts.json`, and from `./ethershell/wallet2contract.json`, then re-numbers the remaining records. It accepts only registry indices (use `contracts` to see them), not names or addresses. It does not remove the contract variable (for example `MyToken`) from the running shell; restart EtherShell to clear it.
+`removeContract` deletes the selected records from memory, from `./ethershell/contracts.json`, and from `./ethershell/wallet2contract.json`, then re-numbers the remaining records. It accepts only registry indices (use `contracts` to see them), not names or addresses. Several indices can be typed as separate numbers (`removeContract 1 2`) or as one array (`removeContract([0, 2])`). Indices are removed from highest to lowest so earlier deletions do not shift the ones still to come. It does not remove the contract variable (for example `MyToken`) from the running shell; restart EtherShell to clear it.
 
-> **Warning:** `removeContract` with no argument removes every record.
-
-> **Caution:** `removeContract 0` is treated like "no argument" and also removes **all** records. To remove only the first contract, use the array form `removeContract([0])`.
+> **Warning:** `removeContract` with no argument removes every record. `removeContract 0` removes only the record at index 0.
 
 ### 5. Contract Interaction
 
@@ -580,7 +624,7 @@ EtherShell> contracts 0xabcd...ef01
 EtherShell> contracts MyToken
 ```
 
-`contracts` reads enriched contract information, including the live `balance` from the currently selected network. A lookup that finds nothing returns `undefined`. Address lookups compare the text exactly, so use the address as it is stored in the registry.
+`contracts` reads enriched contract information, including the live `balance` from the currently selected network. A lookup that finds nothing returns `undefined`. Address lookups compare the text exactly, so use the address as it is stored in the registry. Index `0` returns the first record. It does not mean "list everything".
 
 #### Call Contract Functions
 
@@ -604,7 +648,7 @@ ContractTransactionReceipt { ..., eventValues: [ { name: 'Transfer', values: [..
 
 // Call with advanced transaction options
 EtherShell> MyToken.transfer('0xRecipientAddress', 100, {
-  from: '0xSenderAddress',              // Switch signer (must be a non node-managed wallet)
+  from: '0xSenderAddress',              // Switch signer (must be a stored wallet)
   value: 10000000000000n,               // Send ETH (payable)
   gasLimit: 500000,
   maxFeePerGas: 100000000000n,
@@ -618,7 +662,7 @@ The shell waits for Promises automatically, so do not type `await`. A state-chan
 
 **Contract Proxy Options include:**
 
-- `from`: change signer (must have `privateKey`)
+- `from`: change signer. The address must belong to a stored wallet, including a `node-managed` account from `connectWallet`, because signing uses that wallet's private key.
 - `value`: ETH value for payable functions
 - `gasLimit` or `gas`
 - `gasPrice`
@@ -707,11 +751,12 @@ EtherShell> MyToken.balanceOf('0x...')
 EtherShell> contracts
 ```
 
-To resume working with the same contracts after restarting EtherShell in this project, check the network and default wallet, then restore the saved contract proxies:
+To resume working with the same contracts after restarting EtherShell in this project, check the network and default wallet, then restore the saved contract proxies. Compiler settings saved in `config.json` are already loaded; you do not have to run `compOpts` again unless you want to change them.
 
 ```text
 EtherShell> chainInfo
 EtherShell> defWallet
+EtherShell> compInfo
 EtherShell> restoreContract
 EtherShell> MyToken.balanceOf('0x...')
 ```
@@ -726,26 +771,26 @@ Arguments in `<angle brackets>` are required and arguments in `[square brackets]
 
 | Command          | Description                         |
 |------------------|-------------------------------------|
-| `chain <url>`    | Connect to blockchain network       |
+| `chain <url>`    | Connect to blockchain network and save the endpoint |
 | `chainInfo`      | Get current network info            |
-| `defaultChain`   | Get default network URL             |
+| `defaultChain`   | Get the built-in local URL, not the saved endpoint |
 
 ### Wallet Commands
 
 | Command                              | Description                                              |
 |--------------------------------------|----------------------------------------------------------|
-| `newWallet [count]`                  | Create random wallets                                    |
+| `newWallet [count]`                  | Create random wallets. Does not change the default wallet |
 | `addWallet <privateKey>`             | Import a wallet from a private key                       |
-| `newHDWallet [count]`                | Create HD wallet with random mnemonic (default 10)       |
-| `connectWallet`                      | Connect to node‑managed accounts                         |
+| `newHDWallet [count]`                | Create an HD wallet with a new random mnemonic (default 10) |
+| `connectWallet [count]`              | Derive local-node accounts from the public dev mnemonic  |
 | `wallets`                            | View regular accounts                                    |
 | `hdWallets`                          | View HD accounts                                         |
 | `allWallets`                         | View all accounts                                        |
-| `walletInfo <index or address>`      | Get wallet details (balance, nonce)                      |
+| `walletInfo <index, address, or [indices]>` | Get wallet details (balance, nonce). An array needs parentheses |
 | `changeDefWallet <index, address, or privateKey>` | Set default account                         |
 | `defWallet`                          | Get default account from config                          |
 | `depContOf <index or address>`       | List contracts recorded for a wallet                     |
-| `removeWallet [index, address, or several indices]` | Delete account(s); no argument deletes all |
+| `removeWallet [index, address, or several indices]` | Delete account(s). No argument deletes all. `0` deletes only index 0 |
 
 `addHDWallet(phrase, [count])` and `removeWallet('<mnemonic>')` take a quoted mnemonic, so they are written with parentheses.
 
@@ -753,8 +798,12 @@ Arguments in `<angle brackets>` are required and arguments in `[square brackets]
 
 | Command                                  | Description                                            |
 |------------------------------------------|--------------------------------------------------------|
-| `compiler`                               | Get current Solidity version string                    |
-| `compUpdate <version>`                   | Load specific Solidity version                         |
+| `compiler`                               | Default version, the version pool, and per-file overrides |
+| `compUpdate <version>`                   | Download a compiler, make it the default, and add it to the pool |
+| `compAdd <version> [...]`                | Download compilers into the pool without changing the default |
+| `compRemove <version>`                   | Remove a compiler from the pool                        |
+| `compOverride <file> [version]`          | Pin a file to a compiler, or clear the pin             |
+| `compEvm [name]`                         | Show or set the EVM target. `default` clears it        |
 | `compOpts <gasOpt> <viaIR> [runs]`       | Configure optimizer and viaIR, e.g. `compOpts true false 1000` |
 | `compInfo`                               | Get current compiler configuration                     |
 | `configInfo`                             | Get full configuration object                          |
@@ -769,10 +818,10 @@ Selecting contracts by name for `build` uses a quoted array: `build(path, ['Name
 
 | Command                                                                   | Description                                   |
 |---------------------------------------------------------------------------|-----------------------------------------------|
-| `deploy <name> [args] [index] [chainURL] [abiLocation] [bytecodeLocation]` | Deploy new contract (`args` as numbers, e.g. `[1000000]`) |
-| `addContract <name> <address> [index] [abiPath] [chainURL]`               | Add existing contract                         |
+| `deploy <name> [args] [index] [chainURL] [abiLocation] [bytecodeLocation]` | Deploy new contract (`args` as numbers, e.g. `[1000000]`). `deployType` is `ethershell-deployed` |
+| `addContract <name> <address> [index] [abiPath] [chainURL]`               | Add existing contract. `deployType` is `pre-deployed` |
 | `restoreContract`                                                         | Restore all stored contract proxies with the current network and default wallet |
-| `removeContract [index or several indices]`                               | Remove contract records; no argument removes all; index `0` alone also removes all |
+| `removeContract [index or several indices]`                               | Remove contract records. No argument removes all. `0` removes only index 0 |
 | `contracts [index, address, or name]`                                     | List contracts or get one                     |
 
 ### Shell Commands
@@ -792,7 +841,7 @@ Selecting contracts by name for `build` uses a quoted array: `build(path, ['Name
 
 ### Prerequisites
 
-- Node.js 16+
+- Node.js 18+
 - npm or yarn
 - Basic Solidity knowledge
 
@@ -803,35 +852,41 @@ ethershell/
 ├── bin/
 │   └── cli.js                  # REPL entry point and command registration
 ├── src/
-│   ├── services/
-│   │   ├── build.js            # Compiler management, build orchestration, flatten
-│   │   ├── wallet.js           # Wallet management (accounts, HD, node-managed)
-│   │   ├── network.js          # Network provider configuration
-│   │   ├── addContracts.js     # Deployment, contract registration, restore, removal
-│   │   ├── contracts.js        # Contract lookup helper
-│   │   ├── configSync.js       # In‑memory <-> config.json synchronization
+│   ├── state/                  # Live data. These modules do not import services
+│   │   ├── accounts.js         # allAccounts, accounts, hdAccounts
+│   │   ├── shell.js            # REPL handle used by services
+│   │   └── walletContracts.js  # wallet address -> deployed contracts
+│   ├── services/               # One module per shell command group
+│   │   ├── addContracts.js     # deploy, add, restore, remove
+│   │   ├── build.js            # Compiler pool, EVM target, build, flatten
+│   │   ├── configSync.js       # Load and save config.json, provider, compiler options
+│   │   ├── contracts.js        # contracts lookup
 │   │   ├── directory.js        # where, cd, ls, pushd, popd
-│   │   └── files.js            # File system utilities (clean build)
+│   │   ├── files.js            # clean
+│   │   ├── network.js          # chain, chainInfo, defaultChain
+│   │   └── wallet.js           # Wallet commands
 │   └── utils/
-│       ├── builder.js          # Low‑level solc Standard JSON compiler wrapper
+│       ├── accounter.js        # Delete accounts, read balance and nonce, set the default
+│       ├── builder.js          # solc Standard JSON, version download, pragma selection
 │       ├── commandParser.js    # Rewrites typed commands into JavaScript calls
-│       ├── dir.js              # Directory & import resolution utilities
-│       ├── accounter.js        # Account storage and deletion utilities
-│       ├── contractProxy.js    # Contract proxy wrapper with tx options
-│       ├── contractLister.js   # Contracts registry and balance formatting
-│       ├── contractStorage.js  # contracts.json and wallet2contract.json storage
-│       ├── event.js            # Decode events from transaction receipts
-│       ├── typeGenerator.js    # TypeScript type generation from ABIs
-│       ├── replHelper.js       # REPL customization & async eval
+│       ├── compilerVersion.js  # Turn a solc version string into a loadable id
+│       ├── contractProxy.js    # Contract proxy with transaction options
+│       ├── dir.js              # Collect .sol files and resolve imports
+│       ├── event.js            # Decode events from a receipt
+│       ├── paths.js            # Paths under ./ethershell
+│       ├── replHelper.js       # Async REPL eval
 │       ├── serialize.js        # BigInt serialization for JSON
-│       └── configFileUpdate.js # Helper to update provider in config.json
+│       ├── storage.js          # Read and write the JSON state files
+│       └── typeGenerator.js    # TypeScript types from ABIs
 ├── contracts/                  # Your Solidity contracts
 ├── build/                      # Compiled artifacts and types (output)
-├── ethershell/                 # Persistent config, wallets, contract records
+├── ethershell/                 # Persistent config, wallets, compilers, contract records
 └── package.json
 ```
 
-`./ethershell` contains `config.json`, `wallets.json`, `contracts.json`, `wallet2contract.json`, and `build.json`, described in [Persistent Storage](#persistent-storage).
+`configSync.js` loads `config.json` when the process starts, including compiler settings you edited in the file. Services talk to the REPL through `state/shell.js` instead of importing `bin/cli.js`, so the command modules do not form an import cycle.
+
+`./ethershell` contains `config.json`, `wallets.json`, `contracts.json`, `wallet2contract.json`, `build.json`, and `compilers/`, described in [Persistent Storage](#persistent-storage).
 
 ## 📚 Example Contracts
 
@@ -866,13 +921,16 @@ EtherShell stores runtime data under the `./ethershell` directory in your projec
 ```text
 ethershell/
 ├── config.json              # Network endpoint, default wallet, and compiler settings
-├── wallets.json             # Imported/generated/HD/node-managed wallets
+├── wallets.json             # Imported, generated, HD, and node-managed wallets
 ├── contracts.json           # Registered contracts and metadata
 ├── wallet2contract.json     # Contracts recorded per wallet (used by depContOf)
-└── build.json               # ABI and bytecode paths per compiled contract
+├── build.json               # ABI and bytecode paths per compiled contract
+└── compilers/               # Downloaded solc builds (soljson-v0.8.xx+commit.*.cjs)
 ```
 
-Configuration is updated automatically as you change network, compiler options, default wallet, deploy contracts, or add existing contracts. At startup EtherShell reloads the network endpoint, default wallet, wallets, and contract records; compiler settings return to their defaults (see [Configure Compiler](#configure-compiler)).
+Configuration is updated automatically as you change network, compiler options, default wallet, deploy contracts, or add existing contracts. At startup EtherShell reloads the network endpoint, the default wallet, the compiler settings (version, pool, overrides, EVM target, optimizer, `viaIR`, runs, and build path), the wallet list, and the contract records. A compiler binary is downloaded into `compilers/` the first time a build needs that version.
+
+Hand-edited JSON is read on the next start. It is not re-read while a session is already running.
 
 ### Configuration File Example
 
@@ -887,6 +945,11 @@ Configuration is updated automatically as you change network, compiler options, 
   },
   "compiler": {
     "version": "v0.8.29+commit.ab55807c",
+    "versions": [
+      "v0.8.29+commit.ab55807c"
+    ],
+    "overrides": {},
+    "evmVersion": null,
     "optimizer": false,
     "viaIR": false,
     "optimizerRuns": 200,
@@ -895,14 +958,14 @@ Configuration is updated automatically as you change network, compiler options, 
 }
 ```
 
-The default wallet entry is a copy of the wallet record, so `config.json` can contain a private key.
+The default wallet entry is a copy of the wallet record, so `config.json` can contain a private key. `evmVersion: null` means each compiler uses its own default. `overrides` maps a project-relative Solidity path to a full compiler id, for example `{ "contracts/Legacy.sol": "v0.8.20+commit.a1b79de6" }`.
 
 ## 🔒 Security Warnings
 
 ⚠️ **IMPORTANT SECURITY NOTES:**
 
 1. Never use generated accounts on mainnet – they are for development and testing only.
-2. Keep private keys secret – `wallets.json` and `config.json` store private keys (and HD mnemonics) in plain text, so do not commit them.
+2. Keep private keys secret – `wallets.json` and `config.json` store private keys (and HD mnemonics) in plain text, so do not commit them. `connectWallet` writes the public Hardhat/Anvil mnemonic and its derived keys into the same file.
 3. Use testnets (e.g. Sepolia) for experimentation before going to mainnet.
 4. Always audit and review your contracts before production deployments.
 
@@ -916,7 +979,7 @@ ethershell/
 *.log
 ```
 
-This prevents accidental commits of compiled artifacts and local wallet/config state.
+This prevents accidental commits of compiled artifacts, downloaded compilers, and local wallet/config state.
 
 ## 🐛 Troubleshooting
 
@@ -930,6 +993,7 @@ Solution: npm install
 
 - A line that contains `(` or `=` is run as plain JavaScript instead of as a shell command, so a URL such as `?key=abc` cannot be typed after `chain`. Write it as a call: `chain('https://rpc.example/?key=abc')`.
 - Quoted arguments, arrays of strings, and paths that contain spaces cannot be typed in the command form. Write those commands as calls with parentheses, for example `addHDWallet('word word ...', 5)`.
+- Several bare numbers become one array only for `removeWallet` and `removeContract`. For `walletInfo`, write `walletInfo([0, 1])`.
 - Contract methods are not shell commands. Write `MyToken.name()`, not `MyToken.name`.
 - Do not type `await`; the shell awaits Promise results itself, and the keyword causes a `SyntaxError`.
 
@@ -950,6 +1014,19 @@ Solution: npm install
 - Check that contract names match exactly.
 - Verify `.sol` files exist under `./contracts`.
 
+**Issue: `No configured compiler satisfies the pragmas`**
+
+- The pool does not contain a solc that matches the file's `pragma solidity`, or the compilers that match cannot emit the selected `evmVersion`.
+- Add a suitable version with `compAdd` or `compUpdate`.
+- Or clear a too-new EVM target with `compEvm default`.
+- A pin from `compOverride` is used even when it does not match the pragma. If that solc cannot emit the EVM target, the error names the minimum solc for that target.
+
+**Issue: compiler options I typed into `config.json` did not apply**
+
+- EtherShell reads `config.json` when the process starts. Restart the shell after editing the file.
+- Check `compInfo`. `version`, `versions`, `overrides`, `evmVersion`, `optimizer`, `viaIR`, `optimizerRuns`, and `compilePath` all come from that file.
+- The binary for `version` is downloaded on the first `build` that needs it, into `./ethershell/compilers`.
+
 **Issue: stored contract variables are unavailable after restarting EtherShell**
 
 - Start EtherShell from the same project root so it loads the correct `./ethershell/contracts.json`.
@@ -968,10 +1045,16 @@ Solution: npm install
 - Confirm ABI files exist under `build/abis`.
 - Check console output for errors thrown by `generateAllTypes()`.
 
-**Issue: error about `{ from }` with node‑managed account**
+**Issue: `connectWallet` warns that the node does not manage these accounts**
 
-- Node‑managed accounts do not have private keys in EtherShell, so `{ from }` cannot rebind them.
-- Import or generate a wallet with a private key and use that address in `from` instead.
+- The node is up, but it was not started with the public Hardhat/Anvil mnemonic.
+- Import the mnemonic the node was actually started with: `addHDWallet('word word ...', 10)`.
+- Do not send transactions from the `node-managed` accounts in that case. Their keys do not match the node.
+
+**Issue: error about `{ from }`**
+
+- `from` has to be the address of a wallet stored in this session, because the proxy signs with that wallet's private key.
+- Import or generate the wallet first, or derive the local-node accounts with `connectWallet` when the node uses the public dev mnemonic.
 
 ## 📖 API Documentation
 

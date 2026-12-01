@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 
 /**
- * @fileoverview EtherShell - Interactive CLI for Ethereum smart contract development
- * @description Main entry point for the EtherShell REPL environment that provides
- * an interactive command-line interface for compiling, deploying, and managing
- * Ethereum smart contracts and wallets.
+ * @fileoverview EtherShell REPL entry point.
+ * @description Starts the interactive shell, attaches it for service code,
+ * and binds every command on `context`. Command bodies live in services.
+ * This module must not be imported by services.
  * @module cli
  */
 
@@ -12,6 +12,7 @@ import repl from 'repl';
 import util from 'util';
 import { customEval } from '../src/utils/replHelper.js';
 import { transformBareCommand } from '../src/utils/commandParser.js';
+import { attachShell } from '../src/state/shell.js';
 import { 
     updateCompiler,
     currentCompiler,
@@ -71,6 +72,9 @@ export const r = repl.start({
         return util.inspect(output, { colors: true, depth: null });
     }
 });
+
+// Services reach the shell through this binding instead of importing cli.js.
+attachShell(r);
 
 // Network commands
 r.context.chain = set;

@@ -1,26 +1,24 @@
 /**
- * @fileoverview Contract retrieval and management
- * @description Provides functions to retrieve contract information from the
- * contract registry by various identifiers (index, address, or name).
+ * @fileoverview Contract registry queries.
+ * @description Looks up contracts by index, address, or name. The registry
+ * array and the wallet-to-contract map are owned elsewhere. `w2cObj` is
+ * re-exported so existing imports from this module keep working.
  * @module contracts
  */
 
 import { ethers } from 'ethers';
-import { getContArr } from '../utils/contractLister.js';
-import { getW2CJSON } from '../utils/contractStorage.js';
+import { getContArr } from './addContracts.js';
 
-/**
- * Object containing all deployer wallets and their deployed contracts
- */
-export const w2cObj = getW2CJSON();
+export { w2cObj } from '../state/walletContracts.js';
 
 /**
  * Get contract(s) information
  * @async
- * @param {number|string|null} [contPointer] - Contract identifier (index, address, or name).
- *                                              If omitted, returns all contracts.
- * @returns {Promise<void>}
- * @throws {Error} If the input is not valid
+ * @param {number|string|null} [contPointer] - Index, address, or name.
+ *   A falsy value other than numeric `0` returns every contract.
+ * @returns {Promise<Array<Object>|Object|undefined>} One record, every record,
+ *   or `undefined` when nothing matches.
+ * @throws {Error} When `contPointer` is not a number, address, or string.
  * @example
  * await getContracts(); // Get all contracts
  * await getContracts(0); // Get contract by index

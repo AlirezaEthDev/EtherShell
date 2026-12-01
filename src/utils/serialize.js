@@ -1,3 +1,16 @@
+/**
+ * @fileoverview JSON-safe copy of values that may contain bigints.
+ * @module serialize
+ */
+
+/**
+ * Return a structure that `JSON.stringify` can write.
+ * Bigints become decimal strings. Arrays and plain objects are copied.
+ * Other values are returned as-is. On failure the error is logged and
+ * the result is `undefined`.
+ * @param {*} obj - Value to copy.
+ * @returns {*|undefined} Serializable copy, or `undefined` when copying throws.
+ */
 export function serializeBigInts(obj) {
     try{
         if (Array.isArray(obj)) {

@@ -1,8 +1,9 @@
 /**
- * Converts bare REPL commands such as:
- *   build ./contracts MyToken
- * into JavaScript calls such as:
- *   build('./contracts', 'MyToken')
+ * @fileoverview Bare-command syntax for the REPL.
+ * @description Turns a line such as `build ./contracts MyToken` into
+ * `build('./contracts', 'MyToken')` when the first word is a shell function.
+ * Lines that are already JavaScript are returned unchanged.
+ * @module commandParser
  */
 
 const JS_LITERAL_RE =
@@ -77,6 +78,16 @@ function toJsValue(token) {
   return JSON.stringify(token);
 }
 
+/**
+ * Rewrite a bare shell command into a JavaScript call.
+ * A line that already looks like code (call, assignment, member access,
+ * increment) is returned unchanged. Unknown names are returned unchanged.
+ * `removeContract` and `removeWallet` with several numeric arguments become
+ * one array argument.
+ * @param {string} input - Raw REPL line.
+ * @param {Object} context - REPL context. Used to tell commands from other names.
+ * @returns {string} Source text to evaluate.
+ */
 export function transformBareCommand(input, context) {
   const trimmed = input.trim().replace(/;$/, '');
 

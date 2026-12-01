@@ -1,7 +1,19 @@
+/**
+ * @fileoverview Working-directory commands for the shell.
+ * @description `cd`, `where`, `ls`, `pushd`, and `popd`. The directory
+ * stack lasts for the current process only and is not written to disk.
+ * @module directory
+ */
+
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-// Change the current working directory
+/**
+ * Change the process working directory.
+ * Prints usage or the error instead of throwing.
+ * @param {string} directory - Path to enter, relative or absolute.
+ * @returns {void}
+ */
 export function changeDir(directory) {
     if (typeof directory !== 'string' || directory.trim() === '') {
         console.log('Usage: cd path/to/directory');
@@ -16,11 +28,21 @@ export function changeDir(directory) {
     }
 }
 
+/**
+ * Print the process working directory.
+ * @returns {void}
+ */
 export function currentDir() {
     console.log(process.cwd());
 }
 
-// List entries in the current or specified directory
+/**
+ * Print directory entries, directories first, then files, each group sorted.
+ * A directory name is printed with a trailing slash. A symlink is marked.
+ * Prints usage or the error instead of throwing.
+ * @param {string} [directory='.'] - Directory to list.
+ * @returns {void}
+ */
 export function listDir(directory = '.') {
     if (typeof directory !== 'string' || directory.trim() === '') {
         console.log('Usage: ls or ls path/to/directory');
@@ -86,7 +108,9 @@ function printDirectoryStack() {
  * With no argument, swap the current directory with the most
  * recently saved directory.
  *
- * @param {string} [directory]
+ * @param {string} [directory] - Directory to enter. Omit to swap with the
+ *   most recently saved directory.
+ * @returns {void}
  */
 export function pushd(directory) {
     if (
@@ -124,8 +148,9 @@ export function pushd(directory) {
 }
 
 /**
- * Return to the most recently saved directory and remove it
- * from the saved stack.
+ * Return to the most recently saved directory and drop it from the stack.
+ * Prints an error when the stack is empty or the directory cannot be entered.
+ * @returns {void}
  */
 export function popd() {
     if (directoryStack.length === 0) {

@@ -1,8 +1,9 @@
 /**
- * @fileoverview Smart contract deployment and management
- * @description Provides functions to deploy new smart contracts and add existing
- * contracts to the EtherShell environment. Manages contract instances and integrates
- * them with the REPL context.
+ * @fileoverview Contract deployment and the in-memory registry.
+ * @description Deploys contracts, attaches existing ones, restores them
+ * into the REPL, and deletes them. The registry array stays in this module
+ * because `deleteContract` reassigns it. Listing and append live here too,
+ * so nothing else has to import this module just to reach that array.
  * @module addContracts
  */
 
@@ -12,28 +13,122 @@ import {
     provider,
     configFile
  } from './configSync.js';
-import { allAccounts } from './wallet.js';
-import { r } from '../../bin/cli.js';
+import { allAccounts } from '../state/accounts.js';
+import { r } from '../state/shell.js';
 import { createContractProxy } from '../utils/contractProxy.js';
 import { eventOf } from '../utils/event.js';
-import { appendContract } from '../utils/contractLister.js';
 import { serializeBigInts } from '../utils/serialize.js';
-import { buildJSONPath } from '../utils/builder.js';
-import { w2cObj } from './contracts.js';
+import { buildJSONPath } from '../utils/paths.js';
+import { w2cObj } from '../state/walletContracts.js';
 import { 
     getContractJSON,
+    updateContractJSON,
     contractsJSONPath,
     w2CJSONPath
-} from '../utils/contractStorage.js'
+} from '../utils/storage.js'
 
 /**
- * Map of all deployed and added contracts
- * @type {Map<string, ethers.Contract>}
+ * In-memory contract registry, persisted to `contracts.json`.
+ * This is an array of records, not an ethers `Map`.
+ * It stays in this module because `deleteContract` reassigns the binding.
+ * @type {Array<Object>}
  */
 export let contracts = getContractJSON();
 
 /**
- * Instantiate stored contracts to interact with the shell
+ * Read every stored contract and refresh its balance from the active provider.
+ * @async
+ * @returns {Promise<Array<Object>>} Registry records with a live balance.
+ * @example
+ * const contractList = await getContArr();
+ */
+export async function getContArr() {
+    let contractsArray = [];
+
+    for (const x of contracts) {
+        const balance = await provider.getBalance(x.address);
+
+        contractsArray.push({
+            index: x.index,
+            name: x.name,
+            address: x.address,
+            chain: x.chain,
+            chainId: x.chainId,
+            deployType: x.deployType,
+            balance,
+            abiPath: x.abiPath
+        });
+    }
+
+    return contractsArray;
+}
+
+/**
+ * Append one contract record, reject a same-address same-chain duplicate,
+ * stamp the proxy index, and write `contracts.json`.
+ * @param {Object} contractRecord - Record to store. `index` is assigned here.
+ * @param {Object} proxiedContract - Shell proxy. Receives `_contractIndex`.
+ * @returns {number} Assigned zero-based registry index.
+ * @throws {string} When the address is already registered on the same chain.
+ */
+export function appendContract(contractRecord, proxiedContract) {
+    // Prepare contract record to store
+    const index = contracts.length;
+    const contractToStore = {index, ...contractRecord};
+    // Checking duplication
+    const isDuplicated = detectDupContract(contractToStore.address, contractToStore.chainId);
+    if(isDuplicated.status) {
+        throw `Contracts may NOT be duplicated! You are adding contract index ${isDuplicated.index} again!`
+    }
+    // Store new record on contracts array
+    contracts.push(contractToStore);
+    // Set the index to call contract on the shell
+    proxiedContract._contractIndex = index;
+    // Store the new array on contracts.json instead the previous array
+    updateContractJSON(contracts);
+    return index;
+}
+
+/**
+ * Report whether this address is already registered on this chain.
+ * @private
+ * @param {string} contractAddr - Contract address to compare.
+ * @param {string|bigint} chainId - Chain id to compare. Uses `==`.
+ * @returns {{status: boolean, index: number}} `status` is true when a
+ *   duplicate exists. `index` is that record's index, or `0` when there
+ *   is no duplicate.
+ */
+function detectDupContract(contractAddr, chainId) {
+    // Check if contract address is duplicated
+    const foundDupContracts = contracts.filter(contract => contract.address == contractAddr);
+    if(foundDupContracts) {
+        let resultObj = {
+            status: false,
+            index: 0
+        }
+        for(let i = 0; i < foundDupContracts.length; i++) {
+            // Check if the contract chain ID is duplicated
+            if(foundDupContracts[i].chainId == chainId) {
+                resultObj.status = true;// Duplicated
+                resultObj.index = foundDupContracts[i].index;
+                return resultObj;
+            }
+        }
+        return resultObj;
+    } else {
+        return {
+            status: false
+        }
+    }
+}
+
+/**
+ * Re-instantiate every stored contract on the active REPL.
+ * Empty storage returns a message and does not throw.
+ * Each proxy keeps the index and deploy type saved on its record.
+ * @async
+ * @returns {Promise<string|undefined>} `'The storage is empty!'` when the
+ *   registry is empty. Otherwise `undefined` after the proxies are registered.
  */
 export async function restoreContract() {
   if (contracts.length === 0) {
@@ -66,9 +161,13 @@ export async function restoreContract() {
  * @param {number} [accIndex=0] - Index of the account to deploy from
  * @param {string} [chain] - Optional custom chain URL
  * @param {string} [abiLoc] - Optional custom ABI file location
- * @param {string} [bytecodeLoc] - Optional custom bytecode file location
- * @returns {Promise<void>}
- * @throws {Error} If contract name is empty, account index is out of range, or deployment fails
+ * @param {string} [bytecodeLoc] - Optional custom bytecode file location.
+ * @returns {Promise<Object>} Deployment transaction with shell fields
+ *   (`ethershellIndex`, `address`, `name`, `chain`, `deployType`, and
+ *   `eventValues` when the receipt has logs this ABI can parse). `data`
+ *   is removed. Rejects after the error is logged.
+ * @throws {Error} When the name is empty, the wallet index is out of range,
+ *   artifacts cannot be read, or deployment fails.
  * @example
  * deploy('MyToken', [1000000], 0);
  */
@@ -203,17 +302,19 @@ export async function deploy(contractName, args, accIndex, chain, abiLoc, byteco
 }
 
 /**
- * Add an existing deployed contract to EtherShell
+ * Attach an already deployed contract and store it in the registry.
  * @async
- * @param {string} contractName - Name to assign to the contract
- * @param {string} contractAddr - Address of the deployed contract
- * @param {number} [accIndex=0] - Index of the account to interact with the contract
- * @param {string} abiLoc - Path to the contract ABI file
- * @param {string} [chain] - Optional custom chain URL
- * @returns {Promise<void>}
- * @throws {Error} If contract address or ABI location is null/undefined
+ * @param {string} contractName - Name used in the REPL and in `build.json` lookups.
+ * @param {string} contractAddr - Address of the deployed contract.
+ * @param {number} [accIndex] - Wallet index. Defaults to the configured default wallet.
+ * @param {string} abiLoc - ABI JSON path. Defaults to `${contractName}_abi` in `build.json`.
+ * @param {string} [chain] - JSON-RPC URL. Defaults to the active provider.
+ * @returns {Promise<Object>} Registry fields for the new contract, without the proxy.
+ *   Rejects after the error is logged.
+ * @throws {Error} When the address is missing, the wallet or ABI cannot be loaded,
+ *   or the contract is already registered on this chain.
  * @example
- * add('USDT', '0xdac17f958d2ee523a2206206994597c13d831ec7', 0, './abis/USDT.json');
+ * addContract('USDT', '0xdac17f958d2ee523a2206206994597c13d831ec7', 0, './abis/USDT.json');
  */
 export async function addContract(contractName, contractAddr, accIndex, abiLoc, chain) {
     try {
@@ -247,12 +348,16 @@ export async function addContract(contractName, contractAddr, accIndex, abiLoc, 
 }
 
 /**
- * Remove the selected contract(s) from memory, contracts.json,
- * and wallet2contract.json.
- * @param {number|number[]} contPointer
+ * Remove the selected contract(s) from memory, `contracts.json`,
+ * and `wallet2contract.json`.
+ * No argument removes every contract. Numeric `0` removes index 0.
+ * @param {number|number[]} [contPointer] - One index, or several indexes.
+ *   Omit to remove every contract.
+ * @returns {Promise<void>}
+ * @throws {string} When an index is out of range or the value is not an index.
  */
 export async function deleteContract(contPointer) {
-    if (!contPointer) {
+    if (!contPointer && contPointer != 0) {
         // Remove all contracts from array
         contracts = [];
 
@@ -275,9 +380,7 @@ export async function deleteContract(contPointer) {
 
         console.log(`All contracts removed successfully. Memory and storage updated!`);
         return;
-    }
-
-    if (typeof contPointer === 'number') {
+    } else if (typeof contPointer === 'number') {
         if (!(0 <= contPointer && contPointer < contracts.length)) {
             throw `The contract index is INVALID.... Index must be between 0 and ${contracts.length - 1} `;
         }
@@ -299,7 +402,7 @@ export async function deleteContract(contPointer) {
             _deleteContract(contIndex);
         }
     } else {
-        throw `Only contract index or index array is valid.... Your input (${contPointer}) is NOT valid`;
+        throw `Only contract index or index array is valid. Your input (${contPointer}) is NOT valid`;
     }
 
     // Update contracts.json file
@@ -396,18 +499,6 @@ async function _add(contractName, contractAddr, accIndex, abiLoc, chain) {
 
     // Add to REPL context with proxy
     r.context[contractName] = proxiedContract;
-    
-    // const contracToStore = {
-    //     index: proxiedContract._contractIndex,
-    //     name: proxiedContract._contractName,
-    //     address: proxiedContract.target,
-    //     chain: proxiedContract._contractChain,
-    //     chainId: proxiedContract._contractChainId,
-    //     deployType: proxiedContract._contractDeployType,
-    //     balance: await proxiedContract.provider.getBalance(proxiedContract.target),
-    //     abiPath: proxiedContract._contractABIPath
-    // }
-    // contracts.push(contracToStore);
 
     // Update deployer contract list
     const contSpec = {

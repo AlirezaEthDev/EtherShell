@@ -1,17 +1,18 @@
 /**
  * @fileoverview Startup banner for the EtherShell REPL.
- * @description Draws the logo, scaled to the current terminal, in the top
- * half of the screen. The wordmark and the lines under it are real text so
- * they stay sharp on PowerShell, Windows Terminal, and Linux terminals.
- * Truecolor is used when stdout is a TTY. `NO_COLOR` or a pipe falls back
- * to plain text.
+ * @description Draws the logo mark and the wordmark in the top half of the
+ * terminal. A terminal cell is about twice as tall as it is wide, so each
+ * cell is one pixel wide and two pixels tall (`▀` / `▄`). That keeps the
+ * picture the same shape as the image. Transparent pixels are not painted.
  * @module banner
  */
 
 import { logoMark } from './logoMark.js';
+import { wordMark } from './wordMark.js';
 
 const RESET = '\x1b[0m';
-const MARK = Buffer.from(logoMark.b64, 'base64');
+const LOGO = Buffer.from(logoMark.b64, 'base64');
+const WORD = Buffer.from(wordMark.b64, 'base64');
 
 /**
  * Visible columns of a string. ANSI sequences and variation selectors
@@ -54,16 +55,17 @@ function paint(r, g, b, bold) {
 }
 
 /**
- * Average a source rectangle down to one destination pixel.
+ * One destination pixel, or null when it is transparent.
+ * @param {Buffer} buf
+ * @param {number} sw
+ * @param {number} sh
  * @param {number} dx
  * @param {number} dy
  * @param {number} dw
  * @param {number} dh
- * @returns {number[]}
+ * @returns {number[]|null}
  */
-function pixel(dx, dy, dw, dh) {
-  const sw = logoMark.w;
-  const sh = logoMark.h;
+function pixel(buf, sw, sh, dx, dy, dw, dh) {
   const x0 = Math.floor(dx * sw / dw);
   const x1 = Math.min(sw, Math.ceil((dx + 1) * sw / dw));
   const y0 = Math.floor(dy * sh / dh);
@@ -71,69 +73,81 @@ function pixel(dx, dy, dw, dh) {
   let r = 0;
   let g = 0;
   let b = 0;
-  let n = 0;
+  let a = 0;
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
-      const i = (y * sw + x) * 3;
-      r += MARK[i];
-      g += MARK[i + 1];
-      b += MARK[i + 2];
-      n++;
+      const i = (y * sw + x) * 4;
+      const alpha = buf[i + 3];
+      if (!alpha) continue;
+      r += buf[i] * alpha;
+      g += buf[i + 1] * alpha;
+      b += buf[i + 2] * alpha;
+      a += alpha;
     }
   }
-  if (!n) return [31, 31, 31];
-  return [r / n | 0, g / n | 0, b / n | 0];
+  if (a < 40 * Math.max(1, (x1 - x0) * (y1 - y0)) * 0.35) return null;
+  return [r / a | 0, g / a | 0, b / a | 0];
 }
 
 /**
- * Half-block rendering of the mark. One row is two pixels (`▀`).
- * Width and height are capped by the caller.
+ * Draw an RGBA image with half-blocks. One cell is one pixel wide and two
+ * tall, which matches a normal terminal cell, so the picture is not stretched.
+ * A background color is set only when both halves of the cell are opaque.
+ * @param {Buffer} buf
+ * @param {number} sw
+ * @param {number} sh
  * @param {number} maxCols
  * @param {number} maxRows
- * @param {boolean} color
+ * @param {number} cols
  * @returns {string[]}
  */
-function renderMark(maxCols, maxRows, color) {
-  if (!color || maxCols < 10 || maxRows < 3) return [];
+function renderImage(buf, sw, sh, maxCols, maxRows, cols) {
+  if (maxCols < 4 || maxRows < 1) return [];
 
-  const sw = logoMark.w;
-  const sh = logoMark.h;
   const scale = Math.min(maxCols / sw, (maxRows * 2) / sh);
-  let dw = Math.max(1, Math.floor(sw * scale));
+  const dw = Math.max(1, Math.floor(sw * scale));
   let dh = Math.max(2, Math.floor(sh * scale));
   if (dh % 2) dh -= 1;
-  if (dw < 8 || dh < 4) return [];
+  if (dw < 4 || dh < 2) return [];
 
   const lines = [];
-  for (let row = 0; row < dh; row += 2) {
+  for (let y = 0; y < dh; y += 2) {
     let line = '';
-    let runTop = null;
-    let runBot = null;
-    let run = 0;
+    let runKey = '';
+    let run = '';
+    let runCount = 0;
 
     const flush = () => {
-      if (!run) return;
-      const [tr, tg, tb] = runTop;
-      const [br, bg, bb] = runBot;
-      line += `\x1b[38;2;${tr};${tg};${tb}m\x1b[48;2;${br};${bg};${bb}m${'▀'.repeat(run)}${RESET}`;
-      run = 0;
+      if (!runCount) return;
+      line += runKey + run.repeat(runCount) + (runKey ? RESET : '');
+      runCount = 0;
     };
 
     for (let x = 0; x < dw; x++) {
-      const top = pixel(x, row, dw, dh);
-      const bot = pixel(x, row + 1, dw, dh);
-      if (run && top[0] === runTop[0] && top[1] === runTop[1] && top[2] === runTop[2]
-        && bot[0] === runBot[0] && bot[1] === runBot[1] && bot[2] === runBot[2]) {
-        run++;
-      } else {
+      const top = pixel(buf, sw, sh, x, y, dw, dh);
+      const bot = pixel(buf, sw, sh, x, y + 1, dw, dh);
+      let key = '';
+      let glyph = ' ';
+      if (top && bot) {
+        key = `\x1b[38;2;${top[0]};${top[1]};${top[2]}m\x1b[48;2;${bot[0]};${bot[1]};${bot[2]}m`;
+        glyph = '▀';
+      } else if (top) {
+        key = `\x1b[38;2;${top[0]};${top[1]};${top[2]}m`;
+        glyph = '▀';
+      } else if (bot) {
+        key = `\x1b[38;2;${bot[0]};${bot[1]};${bot[2]}m`;
+        glyph = '▄';
+      }
+      if (runCount && key === runKey && glyph === run) runCount++;
+      else {
         flush();
-        runTop = top;
-        runBot = bot;
-        run = 1;
+        runKey = key;
+        run = glyph;
+        runCount = 1;
       }
     }
     flush();
-    lines.push(center(line, maxCols + 2));
+    lines.push(center(line, cols));
   }
   return lines;
 }
@@ -161,10 +175,10 @@ function wrap(text, cols) {
 }
 
 /**
- * Lines of the startup banner. The whole block is at most half the screen,
- * and it is centered in that top half.
- * @param {number} cols - Terminal width.
- * @param {number} rows - Terminal height.
+ * Lines of the startup banner. The logo and the wordmark grow with the
+ * terminal. The wordmark is kept tall enough that the letters stay readable.
+ * @param {number} cols
+ * @param {number} rows
  * @param {{color?: boolean}} [options]
  * @returns {string[]}
  */
@@ -172,63 +186,62 @@ export function bannerLines(cols, rows, options = {}) {
   const width = Math.max(20, cols || 80);
   const height = Math.max(8, rows || 24);
   const color = options.color !== false;
-  const budget = Math.max(4, Math.floor(height / 2));
 
-  const silver = paint(236, 240, 245, true);
-  const shadow = paint(88, 94, 108, false);
   const sloganC = paint(255, 255, 255, true);
   const madeC = paint(210, 214, 220, false);
   const devC = paint(168, 176, 188, false);
-
-  const name = 'EtherShell';
   const phrases = [
-    name,
-    '🚀 BUILD A MORE OPEN WORLD 🚀',
-    'Made with ❤️ for Solidity developers',
-    '🛠️  Dev by Alireza Kiakojouri (@AlirezaEthDev)',
+    ['🚀 BUILD A MORE OPEN WORLD 🚀', sloganC],
+    ['Made with ❤️ for Solidity developers', madeC],
+    ['🛠️  Dev by Alireza Kiakojouri (@AlirezaEthDev)', devC],
   ];
-  const wrapped = phrases.flatMap((line) => wrap(line, width));
-  const texts = wrapped.length > budget ? wrapped.slice(0, budget) : wrapped;
+  const texts = phrases.flatMap(([line, painter]) => (
+    wrap(line, width).map((part) => center(color ? painter(part) : part, width))
+  ));
+  const shown = texts.slice(0, Math.min(texts.length, 3));
 
-  let room = budget - texts.length;
-  let withShadow = false;
-  let gap = false;
-  if (room >= 8) {
-    withShadow = true;
-    room -= 1;
+  // The mark stays at the source ratio against a 76% word. The painted
+  // word is wider than that so the gaps in "ther" and between the two
+  // "l"s stay open.
+  const logoBasis = Math.max(28, Math.floor((width - 4) * 0.76));
+  const wordMax = Math.min(width - 2, Math.max(40, Math.floor((width - 2) * 0.98)));
+  const ratio = logoMark.w / wordMark.w;
+
+  let wordCols = wordMax;
+  let wordRows = Math.floor(wordCols * wordMark.h / wordMark.w / 2);
+  let logoCols = Math.max(10, Math.round(logoBasis * ratio));
+  let logoRows = Math.floor(logoCols * logoMark.h / logoMark.w / 2);
+
+  const credits = shown.length;
+  const budget = Math.min(height - 4, Math.max(logoRows + wordRows + credits + 2, Math.floor(height * 0.72)));
+  const gaps = 2;
+  const fit = budget - credits - gaps;
+  if (wordRows + logoRows > fit && wordRows + logoRows > 0) {
+    const scale = fit / (wordRows + logoRows);
+    wordCols = Math.max(36, Math.floor(wordCols * scale));
+    wordRows = Math.max(4, Math.floor(wordCols * wordMark.h / wordMark.w / 2));
+    logoCols = Math.max(10, Math.round(logoBasis * ratio * scale));
+    logoRows = Math.max(4, Math.floor(logoCols * logoMark.h / logoMark.w / 2));
   }
-  if (room >= 6) {
-    gap = true;
-    room -= 1;
+  if (!color) {
+    wordRows = 0;
+    logoRows = 0;
   }
 
-  const art = renderMark(width - 2, Math.max(0, room), color);
-  const namePad = Math.max(0, Math.floor((width - name.length) / 2));
   const body = [];
-
-  if (art.length) body.push(...art);
-  if (gap && art.length) body.push('');
-  if (withShadow && color && texts[0] === name) {
-    body.push(' '.repeat(Math.min(namePad + 1, Math.max(0, width - name.length))) + shadow(name));
+  if (logoRows >= 4) {
+    body.push(...renderImage(LOGO, logoMark.w, logoMark.h, logoCols, logoRows, width));
   }
-
-  const style = {
-    [name]: silver,
-    '🚀 BUILD A MORE OPEN WORLD 🚀': sloganC,
-    'Made with ❤️ for Solidity developers': madeC,
-  };
-  for (const line of texts) {
-    if (line === name) {
-      body.push(' '.repeat(namePad) + (color ? silver(name) : name));
-      continue;
-    }
-    const painter = color ? (style[line] || devC) : null;
-    body.push(center(painter ? painter(line) : line, width));
+  if (body.length && wordRows >= 3) body.push('');
+  if (wordRows >= 3) {
+    body.push(...renderImage(WORD, wordMark.w, wordMark.h, wordCols, wordRows, width));
   }
+  if (body.length) body.push('');
+  body.push(...shown);
 
   const fitted = body.slice(0, budget);
-  const pad = Math.max(0, Math.floor((budget - fitted.length) / 2));
-  return [...Array(pad).fill(''), ...fitted].slice(0, budget);
+  const pad = Math.max(0, Math.floor((Math.min(budget, height) - fitted.length) / 3));
+  return [...Array(pad).fill(''), ...fitted];
 }
 
 /**
@@ -239,6 +252,5 @@ export function printBanner() {
   const cols = process.stdout.columns || 80;
   const rows = process.stdout.rows || 24;
   const color = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
-  const lines = bannerLines(cols, rows, { color });
-  process.stdout.write(lines.join('\n') + '\n');
+  process.stdout.write(bannerLines(cols, rows, { color }).join('\n') + '\n');
 }

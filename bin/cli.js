@@ -46,6 +46,7 @@ import {
 import { deploy, addContract, restoreContract, deleteContract } from '../src/services/addContracts.js';
 import { getContracts } from '../src/services/contracts.js';
 import { getConfigInfo, getDefaultAccount } from '../src/services/configSync.js';
+import { addCmd, cmds, removeCmd, loadUserCommands } from '../src/services/userCommands.js';
 import {
     changeDir,
     currentDir,
@@ -53,6 +54,9 @@ import {
     pushd,
     popd
 } from '../src/services/directory.js';
+import { printBanner } from '../src/utils/banner.js';
+
+printBanner();
 
 
 /**
@@ -132,6 +136,12 @@ r.context.cd = changeDir;
 r.context.ls = listDir;
 r.context.pushd = pushd;
 r.context.popd = popd;
+
+// User commands (saved in the home directory, shared by every project)
+r.context.addCmd = addCmd;
+r.context.cmds = cmds;
+r.context.removeCmd = removeCmd;
+await loadUserCommands();
 
 // Exit EtherShell
 r.context.exit = () => {

@@ -1,21 +1,21 @@
 <table align="center">
   <tr>
-    <td align="center" bgcolor="#0b0d10" style="background-color:#0b0d10;padding:28px 40px;">
-      <img src="logo/logo-text.png" alt="The logo of EtherShell" width="900">
+    <td align="center" style="padding:28px 40px;">
+      <img src="logo/for-README.png" alt="The logo of EtherShell" width="300">
     </td>
   </tr>
 </table>
 
-<h1 align="center">EtherShell</h1>
-<h2 align="center">Interactive Ethereum Smart Contract Console</h2>
-<h3 align="center">⚠️ WARNING: This package is in BETA testing, NOT production ready ⚠️</h3>
+<h1 align="center">🚀 BUILD A MORE OPEN WORLD 🚀</h1>
+<h1 align="center">Interactive Solidity Smart Contract Console</h2>
+<h3 align="center">⚠️ WARNING: This package is in ALPHA testing, NOT production ready ⚠️</h3>
 
-An interactive Node.js console for Ethereum smart contract development. Write, compile, deploy, and manage smart contracts directly from the shell with an intuitive, Solidity-focused developer experience.
+An interactive Node.js console for Solidity smart contract development. Write, compile, deploy, and manage smart contracts directly from the shell with an intuitive, Solidity-focused developer experience.
 
 **Perfect for:**
 - Smart contract developers who want a fast, interactive workflow
 - Rapid prototyping and testing of Solidity contracts
-- Learning Ethereum development
+- Learning Solidity development
 - DeFi protocol development and testing
 - Quick contract interactions and deployments
 
@@ -1095,6 +1095,6 @@ This project is licensed under the BUSL‑1.1 License – see the `LICENSE` file
 
 ---
 
-**Made with ❤️ for Ethereum developers.**
+**Made with ❤️ for Solidity developers.**
 
 Happy hacking! 🚀

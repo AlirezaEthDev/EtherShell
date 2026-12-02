@@ -1,7 +1,7 @@
 {
   "name": "ethershell",
   "license": "MIT",
-  "version": "0.2.7-beta.2",
+  "version": "1.0.0-alpha.1",
   "description": "Interactive JavaScript console for Ethereum smart contract management",
   "author": "Alireza Kiakojouri (alirezaethdev@gmail.com)",
   "repository": {
@@ -37,6 +37,7 @@
     "ethers": "^6.13.0",
     "semver": "^7.8.6",
     "solc": "^0.8.29",
+    "typescript": "^5.9.3",
     "vm": "^0.1.0"
   },
   "preferGlobal": true,
@@ -49,7 +50,6 @@
   "devDependencies": {
     "@typechain/ethers-v6": "^0.5.1",
     "@types/node": "^24.10.2",
-    "typechain": "^8.3.2",
-    "typescript": "^5.9.3"
+    "typechain": "^8.3.2"
   }
 }

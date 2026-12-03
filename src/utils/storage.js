@@ -7,6 +7,7 @@
  */
 
 import fs from 'fs';
+import path from 'path';
 import { serializeBigInts } from './serialize.js';
 import {
     walletJSONPath,
@@ -15,6 +16,17 @@ import {
 } from './paths.js';
 
 export { walletJSONPath, contractsJSONPath, w2CJSONPath };
+
+/**
+ * Create the directory that holds `filePath` when it is missing.
+ * `writeFileSync` does not create parent directories, and a fresh project
+ * has no `./ethershell` folder yet.
+ * @param {string} filePath
+ * @returns {void}
+ */
+function ensureParent(filePath) {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+}
 
 /**
  * Write the contract registry to `contracts.json`.
@@ -26,6 +38,7 @@ export { walletJSONPath, contractsJSONPath, w2CJSONPath };
  */
 export function updateContractJSON(contractArr) {
     const contractObj = serializeBigInts(contractArr);
+    ensureParent(contractsJSONPath);
     fs.writeFileSync(contractsJSONPath, JSON.stringify(contractObj, null, 2));
 }
 
@@ -43,6 +56,7 @@ export function getContractJSON() {
  * @returns {Record<string, Array<Object>>}
  */
 export function getW2CJSON() {
+    ensureParent(w2CJSONPath);
     if (!fs.existsSync(w2CJSONPath)) {
         fs.writeFileSync(w2CJSONPath, '{}');
         return {};
@@ -50,6 +64,7 @@ export function getW2CJSON() {
     const w2cJSON = fs.readFileSync(w2CJSONPath, 'utf8');
     // Treat an empty/whitespace-only file as an empty object
     if (w2cJSON.trim().length === 0) {
+        ensureParent(w2CJSONPath);
         fs.writeFileSync(w2CJSONPath, '{}');
         return {};
     }
@@ -72,6 +87,7 @@ export function getW2CJSON() {
  */
 export function updateWalletJSON(walletArr) {
     const walletObj = serializeBigInts(walletArr);
+    ensureParent(walletJSONPath);
     fs.writeFileSync(walletJSONPath, JSON.stringify(walletObj, null, 2));
 }
 
@@ -86,18 +102,20 @@ export function getWalletJSON() {
 /**
  * Read a JSON array from `filePath`.
  * Creates `[]` when the file is missing or contains only whitespace.
- * Does not create missing parent directories.
+ * Creates the parent directory when that is missing too.
  * @param {string} filePath - Path to a JSON array file.
  * @returns {Array<unknown>}
  */
 export function returnArrJSON(filePath) {
     if (!fs.existsSync(filePath)) {
+        ensureParent(filePath);
         fs.writeFileSync(filePath, '[]');
         return [];
     }
     const contractJSON = fs.readFileSync(filePath, 'utf8');
     // Treat an empty/whitespace-only file as an empty array
     if (contractJSON.trim().length === 0) {
+        ensureParent(filePath);
         fs.writeFileSync(filePath, '[]');
         return [];
     }

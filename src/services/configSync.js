@@ -11,6 +11,7 @@ import { extractLoadableVersion } from '../utils/compilerVersion.js';
 import { allAccounts } from '../state/accounts.js';
 import { serializeBigInts } from '../utils/serialize.js';
 import fs from 'fs';
+import path from 'path';
 import { ethers } from 'ethers';
 import solc from 'solc';
 import { configPath } from '../utils/paths.js';
@@ -90,6 +91,7 @@ let configObj = {
  * @type {string}
  */
 let storedUrl;
+fs.mkdirSync(path.dirname(configPath), { recursive: true });
 if(!fs.existsSync(configPath)){
   storedCompConfig = null;
   storedUrl = null;

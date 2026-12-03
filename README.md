@@ -1,6 +1,6 @@
 <table align="center">
   <tr>
-    <td align="center" style="padding:28px 40px;">
+    <td align="center">
       <img src="logo/for-README.png" alt="The logo of EtherShell" width="300">
     </td>
   </tr>

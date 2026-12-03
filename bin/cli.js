@@ -2,18 +2,32 @@
 
 /**
  * @fileoverview EtherShell REPL entry point.
- * @description Starts the interactive shell, attaches it for service code,
+ * @description Prints the package version for `--version` / `-v` and exits.
+ * Otherwise starts the interactive shell, attaches it for service code,
  * and binds every command on `context`. Command bodies live in services.
  * This module must not be imported by services.
  * @module cli
  */
 
-import repl from 'repl';
-import util from 'util';
-import { customEval } from '../src/utils/replHelper.js';
-import { transformBareCommand } from '../src/utils/commandParser.js';
-import { attachShell } from '../src/state/shell.js';
-import { 
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const packagePath = join(dirname(fileURLToPath(import.meta.url)), '../package.json');
+const packageJson = JSON.parse(readFileSync(packagePath, 'utf8'));
+const args = process.argv.slice(2);
+
+if (args.includes('--version') || args.includes('-v')) {
+    console.log(packageJson.version);
+    process.exit(0);
+}
+
+const repl = (await import('repl')).default;
+const util = await import('util');
+const { customEval } = await import('../src/utils/replHelper.js');
+const { transformBareCommand } = await import('../src/utils/commandParser.js');
+const { attachShell } = await import('../src/state/shell.js');
+const {
     updateCompiler,
     currentCompiler,
     compilerOptions,
@@ -25,10 +39,10 @@ import {
     removeCompiler,
     compOverride,
     setEvmVersion
-} from '../src/services/build.js';
-import { set, get, getDefault } from '../src/services/network.js';
-import { deleteDirectory } from '../src/services/files.js';
-import {
+} = await import('../src/services/build.js');
+const { set, get, getDefault } = await import('../src/services/network.js');
+const { deleteDirectory } = await import('../src/services/files.js');
+const {
     addAccounts,
     getAccounts,
     createAccounts,
@@ -41,23 +55,22 @@ import {
     getWalletInfo,
     changeDefaultAccount,
     contractOf
-    } from '../src/services/wallet.js';
-
-import { deploy, addContract, restoreContract, deleteContract } from '../src/services/addContracts.js';
-import { getContracts } from '../src/services/contracts.js';
-import { getConfigInfo, getDefaultAccount } from '../src/services/configSync.js';
-import { addCmd, cmds, removeCmd, loadUserCommands } from '../src/services/userCommands.js';
-import {
+} = await import('../src/services/wallet.js');
+const { deploy, addContract, restoreContract, deleteContract } = await import('../src/services/addContracts.js');
+const { getContracts } = await import('../src/services/contracts.js');
+const { getConfigInfo, getDefaultAccount } = await import('../src/services/configSync.js');
+const { addCmd, cmds, removeCmd, loadUserCommands } = await import('../src/services/userCommands.js');
+const {
     changeDir,
     currentDir,
     listDir,
     pushd,
     popd
-} from '../src/services/directory.js';
-import { printBanner } from '../src/utils/banner.js';
+} = await import('../src/services/directory.js');
+const { printBanner } = await import('../src/utils/banner.js');
+const { help, about } = await import('../src/services/help.js');
 
 printBanner();
-
 
 /**
  * REPL instance for EtherShell interactive environment
@@ -143,8 +156,12 @@ r.context.cmds = cmds;
 r.context.removeCmd = removeCmd;
 await loadUserCommands();
 
+// Guide
+r.context.help = help;
+r.context.about = about;
+
 // Exit EtherShell
 r.context.exit = () => {
     console.log(`Goodbye \u{1F44B}`);
     r.close();
-}
+};

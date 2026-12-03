@@ -26,6 +26,7 @@ const BUILTIN_COMMANDS = new Set([
   'wallets', 'allWallets', 'hdWallets', 'walletInfo', 'depContOf',
   'deploy', 'addContract', 'contracts', 'restoreContract', 'removeContract',
   'where', 'cd', 'ls', 'pushd', 'popd', 'exit',
+  'help', 'about',
   'addCmd', 'cmds', 'removeCmd',
 ]);
 

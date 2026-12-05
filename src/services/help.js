@@ -49,9 +49,9 @@ export function help() {
     console.log(`Story and contact: ${BOLD}about${RESET}    User commands: ${BOLD}cmds${RESET}`);
 
     section('Network', [
-        ['chain <url>', 'Connect to a network and save the endpoint'],
-        ['chainInfo', 'Current URL, name, and chain id'],
-        ['defaultChain', 'Built-in local RPC URL (http://127.0.0.1:8545)'],
+        ['rpc <url>', 'Connect to a network and save the endpoint'],
+        ['rpcInfo', 'Current URL, name, and chain id'],
+        ['defaultRpc', 'Built-in local RPC URL (http://127.0.0.1:8545)'],
     ]);
 
     section('Compiler', [
@@ -74,7 +74,7 @@ export function help() {
         ['addWallet <privateKey>', 'Import a wallet from a private key'],
         ['newHDWallet [count]', 'Create a new HD wallet (default 10 accounts)'],
         ['addHDWallet <mnemonic> [count]', 'Import an HD mnemonic (quote the phrase)'],
-        ['connectWallet [count]', 'Accounts of the connected local node'],
+        ['connectWallet [count]', 'Local-node accounts (alias: conWallet)'],
         ['wallets', 'Regular imported and generated accounts'],
         ['hdWallets', 'HD accounts'],
         ['allWallets', 'Every account'],
@@ -82,15 +82,15 @@ export function help() {
         ['changeDefWallet <index|address|key>', 'Set the default wallet'],
         ['defWallet', 'The default wallet'],
         ['depContOf <index|address>', 'Contracts recorded for a wallet'],
-        ['removeWallet [index|address|mnemonic]', 'Delete wallets; no argument deletes all'],
+        ['removeWallet [index|address|mnemonic]', 'Delete wallets (alias: rmWallet)'],
     ]);
 
     section('Contracts', [
         ['deploy <name> [args] [wallet] [url] [abi] [bytecode]', 'Deploy and register a contract'],
         ['addContract <name> <address> [wallet] [abi] [url]', 'Register an already deployed contract'],
         ['contracts [index|address|name]', 'List the registry, or one contract'],
-        ['restoreContract', 'Re-attach every stored contract on this network'],
-        ['removeContract [index|indices]', 'Delete registry records; no argument deletes all'],
+        ['restoreContract', 'Re-attach stored contracts (alias: rsContract)'],
+        ['removeContract [index|indices]', 'Delete registry records (alias: rmContract)'],
     ]);
 
     section('Config', [
@@ -121,7 +121,66 @@ export function help() {
 }
 
 /**
- * Introduce EtherShell and its creator.
+ * Visible width of a string. ANSI color and OSC 8 link codes take no columns.
+ * Most emoji take two columns.
+ * @param {string} text
+ * @returns {number}
+ */
+function visibleWidth(text) {
+    const plain = String(text)
+        .replace(/\u001b\]8;;.*?\u0007/g, '')
+        .replace(/\u001b\[[0-9;]*m/g, '');
+    let width = 0;
+    for (const char of plain) {
+        const code = char.codePointAt(0);
+        width += code > 0x1F000 || (code >= 0x2600 && code <= 0x27BF) || code === 0x2764 ? 2 : 1;
+    }
+    return width;
+}
+
+/**
+ * Wrap plain text to `width` columns, breaking on spaces.
+ * @param {string} text
+ * @param {number} width
+ * @returns {string[]}
+ */
+function wrap(text, width) {
+    const words = String(text).replace(/\s+/g, ' ').trim().split(' ');
+    const lines = [];
+    let line = '';
+    for (const word of words) {
+        const next = line ? `${line} ${word}` : word;
+        if (visibleWidth(next) > width && line) {
+            lines.push(line);
+            line = word;
+        } else {
+            line = next;
+        }
+    }
+    if (line) lines.push(line);
+    return lines;
+}
+
+/**
+ * Print one titled box. Every box uses the same outer width.
+ * @param {string} title
+ * @param {string[]} lines - Already wrapped, may contain ANSI / OSC 8.
+ * @param {number} inner
+ * @returns {void}
+ */
+function box(title, lines, inner) {
+    const label = ` ${title} `;
+    const bar = '─'.repeat(Math.max(0, inner - visibleWidth(label)));
+    console.log(`┌${BOLD}${CYAN}${label}${RESET}${bar}┐`);
+    for (const line of lines) {
+        const pad = ' '.repeat(Math.max(0, inner - visibleWidth(line)));
+        console.log(`│${line}${pad}│`);
+    }
+    console.log(`└${'─'.repeat(inner)}┘`);
+}
+
+/**
+ * Introduce EtherShell and its creator in four equal-width boxes.
  * Links are clickable in terminals that support OSC 8.
  * @returns {void}
  * @example
@@ -133,25 +192,39 @@ export function about() {
     const email = 'alirezaethdev@gmail.com';
     const linkedin = 'https://www.linkedin.com/in/alireza-kiakojouri/';
     const x = 'https://x.com/AlirezaEthDev';
+    const donate = '0xe4616582fb2966Ea9e0Aa054A95A2F6EA59357aC';
 
-    console.log(`
-${BOLD}🐚 EtherShell${RESET}
-An interactive Node.js console for Solidity smart contract development.
+    const columns = process.stdout.columns || 80;
+    const inner = Math.min(76, Math.max(68, columns - 2));
 
-${BOLD}💡 The Birth of Idea${RESET}
-The idea for EtherShell emerged from a real project, where existing consoles such as Hardhat and Foundry were cumbersome for interacting with contracts.
-The Hardhat console requires writing scripts. The user has to write code in it, define the contract, and implement ethers or viem commands. To test even a single function, they must do all of this. If that one function is refactored or modified, everything has to be done again from scratch! But does a project have only one function? Ah, what a nightmare!! In Foundry, the \`cast call\` command needs no script, but each time the user must enter the contract address, the full function signature, the arguments, and the RPC URL in a long, unfriendly format. A real project involves far more than one function, so this process becomes repetitive and slow with every retest. The command's structure is such that retyping it in the console is error-prone. Both of these problems slow down development and can introduce errors into tests.
-In projects like this, which ate up his time, Alireza Kiakojouri said to himself, "I wish these consoles could figure out on their own which contract and which function I want to call!" At that moment, the idea for EtherShell was born!
+    box('About', [
+        `${BOLD}🐚 EtherShell${RESET}`,
+        ...wrap(
+            'An interactive Node.js console for Solidity smart contract development. Write, compile, deploy, and manage smart contracts directly from the shell with an intuitive, Solidity-focused developer experience.',
+            inner
+        ),
+        '',
+        `${BOLD}💡 The Birth of Idea${RESET}`,
+        ...wrap(
+            'The idea for EtherShell emerged from a real project, where existing consoles such as Hardhat and Foundry were cumbersome for interacting with contracts. Hardhat\'s console requires writing a script each time: you define the contract and write ethers or viem commands, even to test one function. If that function changes, you have to redo it all. But does a project have only one function? Ah, what a nightmare!! Foundry\'s cast call needs no script, but every call needs the contract address, the full function signature, the arguments, and the RPC URL. What a badly designed command to live with in a real project! Both of these problems slow down development and can introduce errors into tests. In projects like this, which ate up his time, Alireza Kiakojouri said to himself, "I wish these consoles could figure out on their own which contract and which function I want to call!" At that moment, the idea for EtherShell was born!',
+            inner
+        ),
+    ], inner);
 
-${BOLD}📦 Project Link${RESET}
-${link(project)}
+    box('Links', [
+        `📦 GitHub  ${link(project)}`,
+        `📦 npm     ${link(npm)}`,
+    ], inner);
 
-${BOLD}📦 NPM Link${RESET}
-${link(npm)}
+    box('Contact', [
+        `✉️  E-mail    ${link(`mailto:${email}`, email)}`,
+        `💼 LinkedIn  ${link(linkedin)}`,
+        `𝕏  X         ${link(x)}`,
+    ], inner);
 
-${BOLD}📬 Contact${RESET}
-✉️  E-mail: ${link(`mailto:${email}`, email)}
-💼 LinkedIn: ${link(linkedin)}
-𝕏  X: ${link(x)}
-`);
+    box('Donate', [
+        `Address  ${donate}`,
+        `Donate with ❤️`,
+    ], inner);
 }
+

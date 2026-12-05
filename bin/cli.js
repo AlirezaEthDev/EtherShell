@@ -94,9 +94,9 @@ export const r = repl.start({
 attachShell(r);
 
 // Network commands
-r.context.chain = set;
-r.context.chainInfo = get;
-r.context.defaultChain = getDefault;
+r.context.rpc = set;
+r.context.rpcInfo = get;
+r.context.defaultRpc = getDefault;
 
 // Compile commands
 r.context.compiler = currentCompiler;
@@ -125,7 +125,9 @@ r.context.addHDWallet = addHD;
 r.context.newWallet = createAccounts;
 r.context.newHDWallet = createHD;
 r.context.removeWallet = deleteAccount;
+r.context.rmWallet = deleteAccount;
 r.context.connectWallet = connectWallet;
+r.context.conWallet = connectWallet;
 
 // View wallets
 r.context.wallets = getAccounts;
@@ -141,7 +143,9 @@ r.context.addContract = addContract;
 // Contract
 r.context.contracts = getContracts;
 r.context.restoreContract = restoreContract;
+r.context.rsContract = restoreContract;
 r.context.removeContract = deleteContract;
+r.context.rmContract = deleteContract;
 
 // Directory
 r.context.where = currentDir;
@@ -162,6 +166,10 @@ r.context.about = about;
 
 // Exit EtherShell
 r.context.exit = () => {
+    console.log(`Goodbye \u{1F44B}`);
+    r.close();
+};
+r.context.q = () => {
     console.log(`Goodbye \u{1F44B}`);
     r.close();
 };

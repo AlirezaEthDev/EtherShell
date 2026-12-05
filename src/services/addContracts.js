@@ -132,10 +132,10 @@ function detectDupContract(contractAddr, chainId) {
  */
 export async function restoreContract() {
   if (contracts.length === 0) {
-    return 'The storage is empty!';
+    return 'ℹ️  The storage is empty!';
   }
 
-  console.info('Stored contracts instantiating ...');
+  console.info('⏳ Stored contracts instantiating ...');
 
   for (const record of contracts) {
     const result = await _add(
@@ -149,7 +149,7 @@ export async function restoreContract() {
     result.proxiedContract._contractDeployType = record.deployType;
   }
 
-  console.info('All stored contracts instantiated!');
+  console.info('✅ All stored contracts instantiated!');
 }
 
 
@@ -378,7 +378,7 @@ export async function deleteContract(contPointer) {
             JSON.stringify(serializeBigInts(w2cObj), null, 2)
         );
 
-        console.log(`All contracts removed successfully. Memory and storage updated!`);
+        console.log('🗑️  All contracts removed successfully. Memory and storage updated!');
         return;
     } else if (typeof contPointer === 'number') {
         if (!(0 <= contPointer && contPointer < contracts.length)) {
@@ -412,7 +412,7 @@ export async function deleteContract(contPointer) {
         JSON.stringify(contractsObj, null, 2)
     );
 
-    console.log(`Contract removed successfully. Memory and storage updated!`);
+    console.log('🗑️  Contract removed successfully. Memory and storage updated!');
 }
 
 /**

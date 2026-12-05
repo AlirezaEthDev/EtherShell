@@ -114,7 +114,7 @@ export function transformBareCommand(input, context) {
   }
 
   const rawArgs = match[2] ? splitArgs(match[2]) : [];
-  const MULTI_INDEX_COMMANDS = new Set(['removeContract', 'removeWallet']);
+  const MULTI_INDEX_COMMANDS = new Set(['removeContract', 'rmContract', 'removeWallet', 'rmWallet']);
 
   if (
     MULTI_INDEX_COMMANDS.has(commandName) &&

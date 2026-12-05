@@ -16,15 +16,15 @@ import { resolve } from 'node:path';
  */
 export function changeDir(directory) {
     if (typeof directory !== 'string' || directory.trim() === '') {
-        console.log('Usage: cd path/to/directory');
+        console.log('💡 Usage: cd path/to/directory');
         return;
     }
 
     try {
         process.chdir(directory);
-        console.log(`Current directory: ${process.cwd()}`);
+        console.log(`📁 Current directory: ${process.cwd()}`);
     } catch (error) {
-        console.error(`Cannot change directory: ${error.message}`);
+        console.error(`❌ Cannot change directory: ${error.message}`);
     }
 }
 
@@ -33,7 +33,7 @@ export function changeDir(directory) {
  * @returns {void}
  */
 export function currentDir() {
-    console.log(process.cwd());
+    console.log(`📁 ${process.cwd()}`);
 }
 
 /**
@@ -45,7 +45,7 @@ export function currentDir() {
  */
 export function listDir(directory = '.') {
     if (typeof directory !== 'string' || directory.trim() === '') {
-        console.log('Usage: ls or ls path/to/directory');
+        console.log('💡 Usage: ls or ls path/to/directory');
         return;
     }
 
@@ -61,10 +61,10 @@ export function listDir(directory = '.') {
             return directoryOrder || a.name.localeCompare(b.name);
         });
 
-        console.log(`Contents of: ${target}`);
+        console.log(`📂 Contents of: ${target}`);
 
         if (entries.length === 0) {
-            console.log('(empty directory)');
+            console.log('📭 (empty directory)');
             return;
         }
 
@@ -78,7 +78,7 @@ export function listDir(directory = '.') {
             console.log(`${entry.name}${suffix}`);
         }
     } catch (error) {
-        console.error(`Cannot list directory: ${error.message}`);
+        console.error(`❌ Cannot list directory: ${error.message}`);
     }
 }
 
@@ -117,7 +117,7 @@ export function pushd(directory) {
         directory !== undefined &&
         (typeof directory !== 'string' || directory.trim() === '')
     ) {
-        console.log('Usage: pushd or pushd path/to/directory');
+        console.log('💡 Usage: pushd or pushd path/to/directory');
         return;
     }
 
@@ -126,7 +126,7 @@ export function pushd(directory) {
 
         if (directory === undefined) {
             if (directoryStack.length === 0) {
-                console.error('pushd: no other directory');
+                console.error('❌ pushd: no other directory');
                 return;
             }
 
@@ -143,7 +143,7 @@ export function pushd(directory) {
 
         printDirectoryStack();
     } catch (error) {
-        console.error(`pushd: ${error.message}`);
+        console.error(`❌ pushd: ${error.message}`);
     }
 }
 
@@ -154,7 +154,7 @@ export function pushd(directory) {
  */
 export function popd() {
     if (directoryStack.length === 0) {
-        console.error('popd: directory stack empty');
+        console.error('❌ popd: directory stack empty');
         return;
     }
 
@@ -165,6 +165,6 @@ export function popd() {
 
         printDirectoryStack();
     } catch (error) {
-        console.error(`popd: ${error.message}`);
+        console.error(`❌ popd: ${error.message}`);
     }
 }

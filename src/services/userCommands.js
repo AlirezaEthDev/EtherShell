@@ -17,14 +17,14 @@ import { loadUserModule } from '../utils/loadUserModule.js';
  * @type {Set<string>}
  */
 const BUILTIN_COMMANDS = new Set([
-  'chain', 'chainInfo', 'defaultChain',
+  'rpc', 'rpcInfo', 'defaultRpc',
   'compiler', 'compUpdate', 'compAdd', 'compRemove', 'compOverride',
   'compInfo', 'compEvm', 'compOpts', 'compPath', 'build', 'flatten',
   'configInfo', 'changeDefWallet', 'defWallet',
   'clean',
-  'addWallet', 'addHDWallet', 'newWallet', 'newHDWallet', 'removeWallet', 'connectWallet',
+  'addWallet', 'addHDWallet', 'newWallet', 'newHDWallet', 'removeWallet', 'rmWallet', 'connectWallet', 'conWallet',
   'wallets', 'allWallets', 'hdWallets', 'walletInfo', 'depContOf',
-  'deploy', 'addContract', 'contracts', 'restoreContract', 'removeContract',
+  'deploy', 'addContract', 'contracts', 'restoreContract', 'rsContract', 'removeContract', 'rmContract',
   'where', 'cd', 'ls', 'pushd', 'popd', 'exit',
   'help', 'about',
   'addCmd', 'cmds', 'removeCmd',
@@ -122,8 +122,8 @@ export async function addCmd(name, modulePath, ...descriptionParts) {
   writeRegistry(records);
   bind(record, fn);
 
-  console.log(`Command ${name} added for every project.`);
-  console.log(`Module: ${abs}`);
+  console.log(`✅ Command ${name} added for every project.`);
+  console.log(`📄 Module: ${abs}`);
   return record;
 }
 
@@ -136,7 +136,7 @@ export async function addCmd(name, modulePath, ...descriptionParts) {
 export function cmds() {
   const records = readRegistry();
   if (records.length === 0) {
-    console.info('No user commands. Add one with: addCmd <name> <modulePath> <description>');
+    console.info('ℹ️  No user commands. Add one with: addCmd <name> <modulePath> <description>');
   }
   return records;
 }
@@ -158,7 +158,7 @@ export function removeCmd(name) {
   }
   writeRegistry(next);
   if (r?.context) delete r.context[name];
-  console.log(`Command ${name} removed.`);
+  console.log(`🗑️  Command ${name} removed.`);
   return next;
 }
 
@@ -173,19 +173,19 @@ export async function loadUserCommands() {
   try {
     records = readRegistry();
   } catch (err) {
-    console.error(`Could not read ${registryPath()}: ${err.message}`);
+    console.error(`❌ Could not read ${registryPath()}: ${err.message}`);
     return;
   }
 
   for (const record of records) {
     try {
       if (BUILTIN_COMMANDS.has(record.name) || r.context[record.name] !== undefined) {
-        console.error(`User command "${record.name}" clashes with an existing command and was not loaded.`);
+        console.error(`⚠️  User command "${record.name}" clashes with an existing command and was not loaded.`);
         continue;
       }
       bind(record, await loadUserModule(record.modulePath));
     } catch (err) {
-      console.error(`Could not load user command ${record.name} (${record.modulePath}): ${err.message}`);
+      console.error(`❌ Could not load user command ${record.name} (${record.modulePath}): ${err.message}`);
     }
   }
 }

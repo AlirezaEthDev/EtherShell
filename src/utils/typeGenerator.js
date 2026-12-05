@@ -36,7 +36,7 @@ export function generateContractTypes(contractName, abi, outputPath) {
     
     return typePath;
   } catch (error) {
-    console.error(`Error generating types for ${contractName}:`, error.message);
+    console.error(`❌ Error generating types for ${contractName}:`, error.message);
     throw error;
   }
 }
@@ -100,7 +100,7 @@ export function generateAllTypes(
 
     return generatedFiles;
   } catch (error) {
-    console.error('Error generating types:', error.message);
+    console.error('❌ Error generating types:', error.message);
     throw error;
   }
 }

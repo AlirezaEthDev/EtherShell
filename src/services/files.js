@@ -23,19 +23,19 @@ export function deleteDirectory(dirPath){
     }
     // Check if the directory exists
     if(!fs.existsSync(dirPath)){
-      console.info('Path is not a directory. Do not use relative path!');
+      console.info('⚠️  Path is not a directory. Do not use a relative path!');
       return;    
     }
 
     // For Node.js 14.14.0+ (recommended)
     fs.rmSync(dirPath, { recursive: true, force: true });
 
-    console.info('Directory deleted successfully');
+    console.info('🗑️  Directory deleted successfully');
   } catch (err) {
     if (err.code === 'ENOENT') {
-      console.info('Directory does not exist');
+      console.info('⚠️  Directory does not exist');
     } else {
-      console.error('Error deleting directory:', err);
+      console.error('❌ Error deleting directory:', err);
     }
   }
 }

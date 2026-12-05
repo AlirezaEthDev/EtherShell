@@ -49,7 +49,8 @@ An interactive Node.js console for Solidity smart contract development. Write, c
     - [View Contracts](#view-contracts)
     - [Call Contract Functions](#call-contract-functions)
   - [6. Directory Navigation](#6-directory-navigation)
-  - [7. Exit EtherShell](#7-exit-ethershell)
+  - [7. Help, About, and Your Commands](#7-help-about-and-your-commands)
+  - [8. Exit EtherShell](#8-exit-ethershell)
 - [🎯 Complete Usage Example](#-complete-usage-example)
 - [📋 Command Reference](#-command-reference)
   - [Network Commands](#network-commands)
@@ -89,6 +90,8 @@ An interactive Node.js console for Solidity smart contract development. Write, c
 - **TypeScript Code Generation** – Auto‑generate TypeScript types from ABIs into a `types/` directory under the build path.
 - **Gas Optimization Controls** – Configure optimizer enable flag, runs, and `viaIR`.
 - **Built-in Directory Commands** – Move around the file system with `where`, `cd`, `ls`, `pushd`, and `popd` without leaving the shell.
+- **Help and about** – `help` lists the commands. `about` introduces EtherShell, with clickable links and a donation address.
+- **Your own commands** – `addCmd` loads a JavaScript or TypeScript module from anywhere on disk and keeps it for every project.
 - **Persistent Configuration** – Store provider, default wallet, compiler settings, wallets, and contracts in the `./ethershell` directory. Downloaded compilers are cached in `./ethershell/compilers`.
 - **Comprehensive JSDoc** – Rich JSDoc comments for IDE autocompletion and type hints throughout the codebase.
 
@@ -123,14 +126,14 @@ ethershell
 Commands are typed like shell commands: the command name followed by space-separated arguments.
 
 ```text
-EtherShell> chain http://127.0.0.1:8545
+EtherShell> rpc http://127.0.0.1:8545
 EtherShell> build ./contracts/MyToken.sol
 EtherShell> contracts
 ```
 
 - Optional arguments are shown in `[brackets]` throughout this guide. To skip an optional argument that sits before one you do need, type `undefined`.
 - Paths, names, addresses, and URLs need no quotes. Numbers, `true`, `false`, `null`, and `undefined` are passed as literals.
-- `removeWallet` and `removeContract` are the only commands that turn several bare numbers into one array (`removeContract 1 2` becomes `removeContract([1, 2])`). Every other command that wants an array needs the array written with parentheses, for example `walletInfo([0, 1])`.
+- `removeWallet`, `rmWallet`, `removeContract`, and `rmContract` are the only commands that turn several bare numbers into one array (`removeContract 1 2` becomes `removeContract([1, 2])`). Every other command that wants an array needs the array written with parentheses, for example `walletInfo([0, 1])`.
 - Type `exit` to leave the shell.
 
 ## 📖 Step‑by‑Step Guide
@@ -141,23 +144,23 @@ First, connect to a blockchain network.
 
 ```text
 // View current network
-EtherShell> chainInfo
+EtherShell> rpcInfo
 { URL: 'http://127.0.0.1:8545', name: 'unknown', chainId: 1337n }
 
 // Switch to a different network
-EtherShell> chain https://sepolia.infura.io/v3/YOUR-PROJECT-ID
+EtherShell> rpc https://sepolia.infura.io/v3/YOUR-PROJECT-ID
 { URL: 'https://sepolia.infura.io/v3/...', name: 'sepolia', chainId: 11155111n }
 
 // Get default network info
-EtherShell> defaultChain
+EtherShell> defaultRpc
 { URL: 'http://127.0.0.1:8545' }
 ```
 
-Internally, `chain` updates the in‑memory provider and saves the selected endpoint to `./ethershell/config.json` so it persists between sessions.
+Internally, `rpc` updates the in‑memory provider and saves the selected endpoint to `./ethershell/config.json` so it persists between sessions.
 
-`defaultChain` always returns the built-in local URL (`http://127.0.0.1:8545`). It is not the endpoint saved in `config.json`. Use `chainInfo` for the endpoint this session is actually using.
+`defaultRpc` always returns the built-in local URL (`http://127.0.0.1:8545`). It is not the endpoint saved in `config.json`. Use `rpcInfo` for the endpoint this session is actually using.
 
-URLs that contain `=` (for example `?key=abc`) cannot be typed this way, because a line containing `=` is run as plain JavaScript. For such an endpoint, use `chain('https://rpc.example/?key=abc')`.
+URLs that contain `=` (for example `?key=abc`) cannot be typed this way, because a line containing `=` is run as plain JavaScript. For such an endpoint, use `rpc('https://rpc.example/?key=abc')`.
 
 ### 2. Wallet Management
 
@@ -166,8 +169,7 @@ URLs that contain `=` (for example `?key=abc`) cannot be typed this way, because
 ```text
 // Create a single random wallet
 EtherShell> newWallet
-!WARNING!
- The generated accounts are NOT safe. Do NOT use them on main net!
+⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!
 [
   {
     index: 0,
@@ -179,8 +181,7 @@ EtherShell> newWallet
 
 // Create 5 new wallets at once
 EtherShell> newWallet 5
-!WARNING!
- The generated accounts are NOT safe. Do NOT use them on main net!
+⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!
 [
   { index: 0, address: '0x...', ... },
   { index: 1, address: '0x...', ... },
@@ -208,8 +209,7 @@ Imported keys are stored with `type: 'user-imported'`.
 ```text
 // Create new HD wallet (10 derived accounts)
 EtherShell> newHDWallet
-!WARNING!
- The generated accounts are NOT safe. Do NOT use them on main net!
+⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!
 [
   { index: 0, address: '0x...', phrase: '...', path: "m/44'/60'/0'/0/0/0", ... },
   { index: 1, address: '0x...', phrase: '...', path: "m/44'/60'/0'/0/0/1", ... },
@@ -221,8 +221,7 @@ EtherShell> newHDWallet 5
 
 // View all HD wallets
 EtherShell> hdWallets
-!WARNING!
- The generated accounts are NOT safe. Do NOT use them on main net!
+⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!
 [ ... ]
 ```
 
@@ -326,12 +325,12 @@ EtherShell> compiler
 
 // Download a version, make it the default, and add it to the pool
 EtherShell> compUpdate 0.8.20
-Default compiler: 0.8.20
+✅ Default compiler: 0.8.20
 
 // Add more compilers without changing the default
 EtherShell> compAdd 0.8.26 0.8.29
-Added solc 0.8.26
-Added solc 0.8.29
+✅ Added solc 0.8.26
+✅ Added solc 0.8.29
 
 // Drop one version from the pool
 EtherShell> compRemove 0.8.26
@@ -343,15 +342,15 @@ EtherShell> compOverride ./contracts/Legacy.sol
 // EVM target. No argument prints the current value.
 // 'default' (or null) lets each compiler use its own default.
 EtherShell> compEvm cancun
-evmVersion: cancun
+⚙️  evmVersion: cancun
 EtherShell> compEvm
 cancun
 EtherShell> compEvm default
-evmVersion: default (per compiler)
+⚙️  evmVersion: default (per compiler)
 
 // Configure compilation options: gasOptimizer, viaIR, optimizerRuns
 EtherShell> compOpts true false 1000
-✓ Compiler options updated:
+✅ Compiler options updated:
   Gas Optimizer: Enabled
   ViaIR: Disabled
   Optimizer Runs: 1000
@@ -403,14 +402,14 @@ A missing file, or a missing field, falls back to the bundled solc, optimizer of
 ```text
 // Compile all .sol files in ./contracts directory
 EtherShell> build
-Contracts compiled into /path/to/build
-Aggregated ABI generated at /path/to/build/abis/aggregated.abi.json
-Aggregated bytecode generated at /path/to/build/bytecode/aggregated.bytecode.json
-TypeScript types generated in /path/to/build/types
+✅ Contracts compiled into /path/to/build
+📦 Aggregated ABI generated at /path/to/build/abis/aggregated.abi.json
+📦 Aggregated bytecode generated at /path/to/build/bytecode/aggregated.bytecode.json
+📘 TypeScript types generated in /path/to/build/types
 
 // Compile a specific contract file
 EtherShell> build ./contracts/MyToken.sol
-Contract compiled into /path/to/build
+✅ Contract compiled into /path/to/build
 ...
 
 // Compile every .sol file under a directory
@@ -418,7 +417,7 @@ EtherShell> build ./contracts/tokens
 
 // Clean build directory
 EtherShell> clean
-Directory deleted successfully
+🗑️  Directory deleted successfully
 
 // Clean a different directory
 EtherShell> clean ./custom-build
@@ -439,11 +438,11 @@ Besides the files in `build/`, every compilation records the ABI and bytecode lo
 ```text
 // Flatten a contract into <contract-name>.flattened.sol
 EtherShell> flatten ./contracts/MyToken.sol
-Flattened contract written to /path/to/contracts/MyToken.flattened.sol
+📄 Flattened contract written to /path/to/contracts/MyToken.flattened.sol
 
 // Flatten into a custom output file
 EtherShell> flatten ./contracts/MyToken.sol ./output/MyToken.flat.sol
-Flattened contract written to /path/to/output/MyToken.flat.sol
+📄 Flattened contract written to /path/to/output/MyToken.flat.sol
 ```
 
 The generated file contains a single `// SPDX-License-Identifier: MIXED` line when any source file declares a license, and a single `pragma solidity` statement (the first one found, normally the entry file's), followed by the dependency and entry-file source in dependency order. The output directory must already exist. Review the result before verification or deployment, especially when imported files use different licenses.
@@ -543,7 +542,7 @@ Start EtherShell from the same project root, then confirm the network and select
 ```text
 // Connect to the network where the stored contracts are deployed
 // Skip this if the saved RPC endpoint already points to the correct network
-EtherShell> chain http://127.0.0.1:8545
+EtherShell> rpc http://127.0.0.1:8545
 
 // Select an existing wallet
 // Replace 0 with the appropriate wallet index
@@ -704,18 +703,41 @@ EtherShell> popd
 
 > **Important:** EtherShell finds its data with relative paths such as `./ethershell`, `./contracts`, and `./build`, and those paths follow the current directory. Use these commands to look around, then return to the project root (for example with `popd`) before you run commands that read or write project data, such as `build`, `deploy`, `newWallet`, or `restoreContract`.
 
-### 7. Exit EtherShell
+### 7. Help, About, and Your Commands
+
+```text
+EtherShell> help
+EtherShell> about
+```
+
+`help` prints every built-in command, grouped by network, compiler, wallets, contracts, directory, your commands, and the shell. `about` prints what EtherShell is, the GitHub and npm links, contact, and the donation address. The links are clickable in Windows Terminal, iTerm2, and GNOME Terminal.
+
+A command EtherShell does not have can be added from a JavaScript or TypeScript file anywhere on disk. The same command is then available in every project.
+
+```text
+EtherShell> addCmd gasNow D:/cmds/gasNow.ts Print the current gas price
+✅ Command gasNow added for every project.
+📄 Module: D:\cmds\gasNow.ts
+
+EtherShell> cmds
+EtherShell> removeCmd gasNow
+🗑️  Command gasNow removed.
+```
+
+The file must export a function as `default`, `command`, or `run`. The name cannot match a built-in command. Saved commands live in `~/.ethershell/commands.json`, not in the project `./ethershell` folder.
+
+### 8. Exit EtherShell
 
 ```text
 EtherShell> exit
-Goodbye 👋
+👋 Goodbye 👋
 ```
 
 ## 🎯 Complete Usage Example
 
 ```text
 // 1. Connect to network
-EtherShell> chain http://127.0.0.1:8545
+EtherShell> rpc http://127.0.0.1:8545
 
 // 2. Create wallets
 EtherShell> newWallet 2
@@ -754,7 +776,7 @@ EtherShell> contracts
 To resume working with the same contracts after restarting EtherShell in this project, check the network and default wallet, then restore the saved contract proxies. Compiler settings saved in `config.json` are already loaded; you do not have to run `compOpts` again unless you want to change them.
 
 ```text
-EtherShell> chainInfo
+EtherShell> rpcInfo
 EtherShell> defWallet
 EtherShell> compInfo
 EtherShell> restoreContract
@@ -771,9 +793,9 @@ Arguments in `<angle brackets>` are required and arguments in `[square brackets]
 
 | Command          | Description                         |
 |------------------|-------------------------------------|
-| `chain <url>`    | Connect to blockchain network and save the endpoint |
-| `chainInfo`      | Get current network info            |
-| `defaultChain`   | Get the built-in local URL, not the saved endpoint |
+| `rpc <url>`      | Connect to a network and save the endpoint |
+| `rpcInfo`        | Current URL, name, and chain id     |
+| `defaultRpc`     | Built-in local URL, not the saved endpoint |
 
 ### Wallet Commands
 
@@ -782,7 +804,7 @@ Arguments in `<angle brackets>` are required and arguments in `[square brackets]
 | `newWallet [count]`                  | Create random wallets. Does not change the default wallet |
 | `addWallet <privateKey>`             | Import a wallet from a private key                       |
 | `newHDWallet [count]`                | Create an HD wallet with a new random mnemonic (default 10) |
-| `connectWallet [count]`              | Derive local-node accounts from the public dev mnemonic  |
+| `connectWallet [count]`              | Derive local-node accounts. Alias: `conWallet`           |
 | `wallets`                            | View regular accounts                                    |
 | `hdWallets`                          | View HD accounts                                         |
 | `allWallets`                         | View all accounts                                        |
@@ -790,7 +812,7 @@ Arguments in `<angle brackets>` are required and arguments in `[square brackets]
 | `changeDefWallet <index, address, or privateKey>` | Set default account                         |
 | `defWallet`                          | Get default account from config                          |
 | `depContOf <index or address>`       | List contracts recorded for a wallet                     |
-| `removeWallet [index, address, or several indices]` | Delete account(s). No argument deletes all. `0` deletes only index 0 |
+| `removeWallet [index, address, or several indices]` | Delete account(s). Alias: `rmWallet`. No argument deletes all |
 
 `addHDWallet(phrase, [count])` and `removeWallet('<mnemonic>')` take a quoted mnemonic, so they are written with parentheses.
 
@@ -820,8 +842,8 @@ Selecting contracts by name for `build` uses a quoted array: `build(path, ['Name
 |---------------------------------------------------------------------------|-----------------------------------------------|
 | `deploy <name> [args] [index] [chainURL] [abiLocation] [bytecodeLocation]` | Deploy new contract (`args` as numbers, e.g. `[1000000]`). `deployType` is `ethershell-deployed` |
 | `addContract <name> <address> [index] [abiPath] [chainURL]`               | Add existing contract. `deployType` is `pre-deployed` |
-| `restoreContract`                                                         | Restore all stored contract proxies with the current network and default wallet |
-| `removeContract [index or several indices]`                               | Remove contract records. No argument removes all. `0` removes only index 0 |
+| `restoreContract`                                                         | Restore stored proxies. Alias: `rsContract`               |
+| `removeContract [index or several indices]`                               | Remove records. Alias: `rmContract`. No argument removes all |
 | `contracts [index, address, or name]`                                     | List contracts or get one                     |
 
 ### Shell Commands
@@ -833,6 +855,11 @@ Selecting contracts by name for `build` uses a quoted array: `build(path, ['Name
 | `ls [path]`      | List directory contents                          |
 | `pushd [path]`   | Save the current directory and move to `path`    |
 | `popd`           | Return to the most recently saved directory      |
+| `help`           | List the built-in commands                       |
+| `about`          | What EtherShell is, and who built it             |
+| `addCmd <name> <path> <description>` | Add a JS or TS command for every project |
+| `cmds`           | List commands you added                          |
+| `removeCmd <name>` | Remove a command you added                     |
 | `exit`           | Close EtherShell                                 |
 
 <a id="setup-for-development"></a>
@@ -863,10 +890,13 @@ ethershell/
 │   │   ├── contracts.js        # contracts lookup
 │   │   ├── directory.js        # where, cd, ls, pushd, popd
 │   │   ├── files.js            # clean
-│   │   ├── network.js          # chain, chainInfo, defaultChain
+│   │   ├── help.js             # help, about
+│   │   ├── network.js          # rpc, rpcInfo, defaultRpc
+│   │   ├── userCommands.js     # addCmd, cmds, removeCmd
 │   │   └── wallet.js           # Wallet commands
 │   └── utils/
 │       ├── accounter.js        # Delete accounts, read balance and nonce, set the default
+│       ├── banner.js           # Startup logo
 │       ├── builder.js          # solc Standard JSON, version download, pragma selection
 │       ├── commandParser.js    # Rewrites typed commands into JavaScript calls
 │       ├── compilerVersion.js  # Turn a solc version string into a loadable id
@@ -991,15 +1021,15 @@ Solution: npm install
 
 **Issue: `SyntaxError` after typing a command**
 
-- A line that contains `(` or `=` is run as plain JavaScript instead of as a shell command, so a URL such as `?key=abc` cannot be typed after `chain`. Write it as a call: `chain('https://rpc.example/?key=abc')`.
+- A line that contains `(` or `=` is run as plain JavaScript instead of as a shell command, so a URL such as `?key=abc` cannot be typed after `rpc`. Write it as a call: `rpc('https://rpc.example/?key=abc')`.
 - Quoted arguments, arrays of strings, and paths that contain spaces cannot be typed in the command form. Write those commands as calls with parentheses, for example `addHDWallet('word word ...', 5)`.
-- Several bare numbers become one array only for `removeWallet` and `removeContract`. For `walletInfo`, write `walletInfo([0, 1])`.
+- Several bare numbers become one array only for `removeWallet`, `rmWallet`, `removeContract`, and `rmContract`. For `walletInfo`, write `walletInfo([0, 1])`.
 - Contract methods are not shell commands. Write `MyToken.name()`, not `MyToken.name`.
 - Do not type `await`; the shell awaits Promise results itself, and the keyword causes a `SyntaxError`.
 
 **Issue: `Cannot connect to network`**
 
-- Check the RPC URL passed to `chain`.
+- Check the RPC URL passed to `rpc`.
 - Verify the network (Hardhat, Ganache, etc.) is running.
 - For public RPCs, check your internet connection and provider limits.
 
@@ -1030,7 +1060,7 @@ Solution: npm install
 **Issue: stored contract variables are unavailable after restarting EtherShell**
 
 - Start EtherShell from the same project root so it loads the correct `./ethershell/contracts.json`.
-- Confirm the correct network with `chainInfo` and select a wallet with a private key using `changeDefWallet <index>`.
+- Confirm the correct network with `rpcInfo` and select a wallet with a private key using `changeDefWallet <index>`.
 - Run `restoreContract` before calling stored contracts by name.
 - If restoration fails, check that the saved ABI paths still point to readable, valid ABI JSON files and that the RPC endpoint is reachable. After fixing an ABI path in `contracts.json`, restart EtherShell before retrying.
 - If a local development chain was reset, restoring proxies does not bring back its deployed code or state; redeploy the contracts and use the new addresses.

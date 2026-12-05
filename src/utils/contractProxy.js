@@ -72,7 +72,7 @@ export function createContractProxy(contract, provider, allAccounts) {
         // Warn if user tries to pass 'data'
         if (lastArg && typeof lastArg === 'object' && lastArg.data) {
           console.warn(
-            "Warning: 'data' option is ignored. " +
+            "⚠️  The 'data' option is ignored. " +
             "Function calldata is automatically encoded by ethers.js. " +
             "Use .connect() to change the signer if needed."
           );

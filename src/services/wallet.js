@@ -119,7 +119,7 @@ export function createAccounts(count = 1) {
 
     }
     updateWalletJSON(allAccounts);
-    console.info(`!WARNING!\n The generated accounts are NOT safe. Do NOT use them on main net!`);
+    console.info('⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!');
     return allAccounts.slice(newFrom);
 }
 
@@ -150,7 +150,7 @@ export function createHD(count = 10) {
         hdAccounts.push(newAccObj);
     }
     updateWalletJSON(allAccounts);
-    console.info(`!WARNING!\n The generated accounts are NOT safe. Do NOT use them on main net!`);
+    console.info('⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!');
     return allAccounts.slice(newFrom);
 }
 
@@ -160,7 +160,7 @@ export function createHD(count = 10) {
  * getAllAccounts();
  */
 export function getAllAccounts() {
-    console.info(`!WARNING!\n The generated accounts are NOT safe. Do NOT use them on main net!`);
+    console.info('⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!');
     return allAccounts;
 }
 
@@ -170,7 +170,7 @@ export function getAllAccounts() {
  * getAccounts();
  */
 export function getAccounts() {
-    console.info(`!WARNING!\n The generated accounts are NOT safe. Do NOT use them on main net!`);
+    console.info('⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!');
     return accounts;
 }
 
@@ -180,7 +180,7 @@ export function getAccounts() {
  * getHDAccounts();
  */
 export function getHDAccounts() {
-    console.info(`!WARNING!\n The generated accounts are NOT safe. Do NOT use them on main net!`);
+    console.info('⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!');
     return hdAccounts;
 }
 
@@ -277,7 +277,7 @@ export async function connectWallet(count) {
         // Warn if the node does not actually hold these accounts
         if (nodeAddresses.length && !nodeAddresses.includes(newAccounts[0].address)) {
             console.warn(
-                'WARNING: the connected node does not manage these accounts. ' +
+                '⚠️  The connected node does not manage these accounts. ' +
                 'It may have been started with a different mnemonic.'
             );
         }
@@ -443,6 +443,6 @@ function _deriveHDAccounts(phrase, count, type) {
         }
     }
     updateWalletJSON(allAccounts);
-    console.info(`!WARNING!\n The generated accounts are NOT safe. Do NOT use them on main net!`);
+    console.info('⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!');
     return allAccounts.slice(newFrom);
 }

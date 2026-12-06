@@ -127,7 +127,7 @@ r.context.newHDWallet = createHD;
 r.context.removeWallet = deleteAccount;
 r.context.rmWallet = deleteAccount;
 r.context.connectWallet = connectWallet;
-r.context.conWallet = connectWallet;
+r.context.connWallet = connectWallet;
 
 // View wallets
 r.context.wallets = getAccounts;
@@ -158,6 +158,7 @@ r.context.popd = popd;
 r.context.addCmd = addCmd;
 r.context.cmds = cmds;
 r.context.removeCmd = removeCmd;
+r.context.rmCmd = removeCmd;
 await loadUserCommands();
 
 // Guide

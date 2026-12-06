@@ -4,6 +4,11 @@
  * natively when the running Node can strip types, and otherwise compiled
  * with `typescript` into a cache folder next to the source so local
  * imports and that folder's `node_modules` still resolve.
+ *
+ * Bare imports (for example `ethers`) that cannot be resolved from the
+ * user module's own folder are rewritten to the copy EtherShell already
+ * depends on. Relative imports are rewritten to absolute file URLs so the
+ * rewritten module can live in a cache folder without breaking them.
  * @module loadUserModule
  */
 
@@ -13,6 +18,15 @@ import { pathToFileURL } from 'url';
 
 const JS_EXT = new Set(['.js', '.mjs', '.cjs']);
 const TS_EXT = new Set(['.ts', '.mts', '.cts', '.tsx']);
+
+/**
+ * Packages EtherShell itself depends on and that a user module may import
+ * without having them installed next to the module.
+ * Resolution still tries the module's own folder first; this list is only
+ * the fallback.
+ * @type {Set<string>}
+ */
+const PROVIDED_PACKAGES = new Set(['ethers', 'semver', 'solc', 'typescript']);
 
 /**
  * Import a user module and return its command function.
@@ -47,6 +61,8 @@ export async function loadUserModule(modulePath) {
 
 /**
  * Import a file URL, bypassing the module cache when the file changes.
+ * If a bare package cannot be found next to the user file, rewrite the
+ * imports to use EtherShell's own copies and import the rewritten module.
  * @param {string} abs
  * @returns {Promise<Object>}
  */
@@ -59,8 +75,117 @@ async function importFile(abs) {
     if (err?.code === 'ERR_UNSUPPORTED_RESOLVE_REQUEST' || err?.code === 'ERR_INVALID_URL') {
       return import(href);
     }
+    if (err?.code === 'ERR_MODULE_NOT_FOUND') {
+      return importRewritten(abs, err);
+    }
     throw err;
   }
+}
+
+/**
+ * Rewrite bare and relative imports, write the result next to the source,
+ * and import it. Relative imports are turned into absolute file URLs so
+ * the cache folder does not change their meaning.
+ * @param {string} abs
+ * @param {Error} originalError
+ * @returns {Promise<Object>}
+ */
+async function importRewritten(abs, originalError) {
+  const source = fs.readFileSync(abs, 'utf8');
+  const rewritten = await rewriteImports(source, path.dirname(abs));
+
+  if (rewritten === source) {
+    throw originalError;
+  }
+
+  const outDir = path.join(path.dirname(abs), '.ethershell-cache');
+  fs.mkdirSync(outDir, { recursive: true });
+  const outFile = path.join(outDir, `${path.basename(abs, path.extname(abs))}.mjs`);
+  fs.writeFileSync(outFile, rewritten);
+
+  const href = pathToFileURL(outFile).href;
+  const version = Date.now();
+  try {
+    return await import(`${href}?v=${version}`);
+  } catch (err) {
+    throw new Error(
+      `Could not load ${abs} after rewriting imports to use EtherShell packages.\n${err.message}`
+    );
+  }
+}
+
+/**
+ * Replace import specifiers that the user module cannot resolve on its own.
+ * - Relative specifiers become absolute file URLs (so the cache folder is safe).
+ * - Bare specifiers that EtherShell can resolve become the absolute URL of
+ *   that package. Everything else is left unchanged.
+ * @param {string} source
+ * @param {string} sourceDir
+ * @returns {Promise<string>}
+ */
+async function rewriteImports(source, sourceDir) {
+  const specifiers = collectSpecifiers(source);
+  if (specifiers.length === 0) return source;
+
+  const replacements = new Map();
+
+  for (const spec of specifiers) {
+    if (spec.startsWith('.') || spec.startsWith('/') || spec.startsWith('file:')) {
+      const abs = spec.startsWith('file:')
+        ? spec
+        : pathToFileURL(path.resolve(sourceDir, spec)).href;
+      replacements.set(spec, abs);
+      continue;
+    }
+
+    const root = packageRoot(spec);
+    if (!PROVIDED_PACKAGES.has(root)) continue;
+
+    try {
+      const resolved = await import.meta.resolve(spec);
+      replacements.set(spec, resolved);
+    } catch {
+      // Leave the specifier; the original error will surface if needed.
+    }
+  }
+
+  if (replacements.size === 0) return source;
+
+  return source.replace(
+    /(from\s+|import\s*\(\s*)(['"])([^'"]+)\2/g,
+    (match, prefix, quote, spec) => {
+      const next = replacements.get(spec);
+      return next ? `${prefix}${quote}${next}${quote}` : match;
+    }
+  );
+}
+
+/**
+ * Specifiers that appear in static or dynamic imports.
+ * @param {string} source
+ * @returns {string[]}
+ */
+function collectSpecifiers(source) {
+  const found = new Set();
+  const re = /(?:from\s+|import\s*\(\s*)(['"])([^'"]+)\1/g;
+  let m;
+  while ((m = re.exec(source)) !== null) {
+    found.add(m[2]);
+  }
+  return [...found];
+}
+
+/**
+ * Root package name of a bare specifier (`ethers`, `@scope/pkg`).
+ * @param {string} spec
+ * @returns {string}
+ */
+function packageRoot(spec) {
+  if (spec.startsWith('@')) {
+    const parts = spec.split('/');
+    return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : spec;
+  }
+  return spec.split('/')[0];
 }
 
 /**

@@ -20,7 +20,7 @@ export function generateContractTypes(contractName, abi, outputPath) {
     // Ensure input is ABI array
     if (!Array.isArray(abi)) {
       throw new TypeError(
-        `Cannot generate types for "${contractName}": expected an ABI array`
+        `❌ Cannot generate types for "${contractName}": expected an ABI array`
       );
     }
     // Ensure output directory exists
@@ -59,7 +59,7 @@ export function generateAllTypes(
     const abisPath = path.join(buildPath, 'abis');
 
     if (!fs.existsSync(abisPath)) {
-      throw new Error(`ABIs directory not found at ${abisPath}`);
+      throw new Error(`❌ ABIs directory not found at ${abisPath}`);
     }
 
     fs.mkdirSync(typesOutputPath, { recursive: true });
@@ -83,7 +83,7 @@ export function generateAllTypes(
 
       if (!Array.isArray(abi)) {
         throw new TypeError(
-          `Invalid ABI in ${abiPath}: expected an ABI array`
+          `❌ Invalid ABI in ${abiPath}: expected an ABI array`
         );
       }
 

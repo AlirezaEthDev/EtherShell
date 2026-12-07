@@ -40,7 +40,7 @@ export async function getContracts(contPointer) {
         const index = contArray.findIndex(contract => contract.name == contPointer);
         result = contArray[index];
     } else {
-        throw new Error('Input is NOT valid!');
+        throw new Error('❌ Input is NOT valid!');
     }
 
     return result;

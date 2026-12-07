@@ -91,13 +91,13 @@ export function createContractProxy(contract, provider, allAccounts) {
 
           if (!account) {
             throw new Error(
-              `Account ${options.from} not found in registered accounts`
+              `❌ Account ${options.from} not found in registered accounts`
             );
           }
 
           if (!account.privateKey) {
             throw new Error(
-              `Account ${options.from} is a node-managed account and cannot be used with {from}`
+              `❌ Account ${options.from} is a node-managed account and cannot be used with {from}`
             );
           }
 

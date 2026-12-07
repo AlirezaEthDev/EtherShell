@@ -2,11 +2,55 @@
  * @fileoverview Working-directory commands for the shell.
  * @description `cd`, `where`, `ls`, `pushd`, and `popd`. The directory
  * stack lasts for the current process only and is not written to disk.
+ * After a successful `cd`, `pushd`, or `popd`, `./ethershell` in the new
+ * directory is loaded, so wallets, config, and contracts follow the project.
  * @module directory
  */
 
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { reloadConfig } from './configSync.js';
+import { reloadAccounts } from '../state/accounts.js';
+import { contracts, reloadContracts } from './addContracts.js';
+import { reloadW2C } from '../state/walletContracts.js';
+import { r } from '../state/shell.js';
+
+/**
+ * Drop REPL bindings for contract names from the project we just left.
+ * Command functions are left in place.
+ * @param {string[]} names
+ * @returns {void}
+ */
+function unbindProjectContracts(names) {
+    if (!r?.context) return;
+    for (const name of names) {
+        const current = r.context[name];
+        if (current !== undefined && typeof current !== 'function') {
+            delete r.context[name];
+        }
+    }
+}
+
+/**
+ * Reload wallets, config, the contract registry, and the wallet map
+ * from `./ethershell` in the current working directory.
+ * @returns {void}
+ */
+function syncProject() {
+    const previousNames = contracts
+        .map((record) => record?.name)
+        .filter(Boolean);
+    try {
+        reloadAccounts();
+        reloadConfig();
+        reloadContracts();
+        reloadW2C();
+        unbindProjectContracts(previousNames);
+        console.info(`🔄 Project synced: ${process.cwd()}`);
+    } catch (error) {
+        console.error(`❌ Could not sync project at ${process.cwd()}: ${error.message}`);
+    }
+}
 
 /**
  * Change the process working directory.
@@ -23,6 +67,7 @@ export function changeDir(directory) {
     try {
         process.chdir(directory);
         console.log(`📁 Current directory: ${process.cwd()}`);
+        syncProject();
     } catch (error) {
         console.error(`❌ Cannot change directory: ${error.message}`);
     }
@@ -51,7 +96,8 @@ export function listDir(directory = '.') {
 
     try {
         const target = resolve(directory);
-        const entries = readdirSync(target, { withFileTypes: true });
+        const entries = readdirSync(target, { withFileTypes: true })
+            .filter((entry) => !entry.name.startsWith('.'));
 
         // Show directories first, then sort entries alphabetically.
         entries.sort((a, b) => {
@@ -142,6 +188,7 @@ export function pushd(directory) {
         }
 
         printDirectoryStack();
+        syncProject();
     } catch (error) {
         console.error(`❌ pushd: ${error.message}`);
     }
@@ -164,6 +211,7 @@ export function popd() {
         directoryStack.shift();
 
         printDirectoryStack();
+        syncProject();
     } catch (error) {
         console.error(`❌ popd: ${error.message}`);
     }

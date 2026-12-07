@@ -85,71 +85,79 @@ let configObj = {
         }
     }
 
-// 1) Load config file
 /**
- * The specific RPC endpoint URL saved on storage before.
- * @type {string}
+ * Read `config.json` from the current working directory into memory
+ * and write it back. A missing file is created with the defaults.
+ * `cd`, `pushd`, and `popd` call this after the directory has changed.
+ * @returns {void}
  */
-let storedUrl;
-fs.mkdirSync(path.dirname(configPath), { recursive: true });
-if(!fs.existsSync(configPath)){
-  storedCompConfig = null;
-  storedUrl = null;
-} else {
-    configObj = JSON.parse(fs.readFileSync(configPath));
-    storedCompConfig = configObj;
-    storedUrl = configObj.providerEndpoint;
+export function reloadConfig() {
+  let storedUrl;
+  fs.mkdirSync(path.dirname(configPath), { recursive: true });
+  if(!fs.existsSync(configPath)){
+    storedCompConfig = null;
+    storedUrl = null;
+    configObj = {
+        providerEndpoint: "http://127.0.0.1:8545",
+        defaultWallet: {},
+        compiler: {
+            version: "v0.8.29+commit.ab55807c",
+            optimizer: false,
+            viaIR: false,
+            optimizerRuns: 200,
+            compilePath: "./build"
+        }
+    };
+  } else {
+      configObj = JSON.parse(fs.readFileSync(configPath));
+      storedCompConfig = configObj;
+      storedUrl = configObj.providerEndpoint;
+  }
+
+  if(storedUrl) {
+      provider = new ethers.JsonRpcProvider(storedUrl);
+      currentUrl = storedUrl;
+      configFile.providerEndpoint = storedUrl;
+  } else {
+      provider = new ethers.JsonRpcProvider(defaultUrl);
+      currentUrl = defaultUrl;
+      configFile.providerEndpoint = defaultUrl;
+  }
+
+  const stored = storedCompConfig?.compiler ?? {};
+  const defaultVersion = stored.version ?? extractLoadableVersion(solc.version());
+  configFile.compiler = {
+    version: defaultVersion,
+    versions: stored.versions ?? [defaultVersion],
+    overrides: stored.overrides ?? {},
+    evmVersion: stored.evmVersion ?? null,   // null = compiler default
+    optimizer: stored.optimizer ?? false,
+    viaIR: stored.viaIR ?? false,
+    optimizerRuns: stored.optimizerRuns ?? 200,
+    compilePath: stored.compilePath ?? './build'
+  };
+  Object.assign(compConfig, {
+    optimizer: configFile.compiler.optimizer,
+    viaIR: configFile.compiler.viaIR,
+    optimizerRuns: configFile.compiler.optimizerRuns,
+    compilePath: configFile.compiler.compilePath
+  });
+
+  if(allAccounts && allAccounts.length > 0) {
+      const defWallet = configObj.defaultWallet;
+      if(defWallet && defWallet.address) {
+          configFile.defaultWallet = serializeBigInts(defWallet);
+      } else {
+          configFile.defaultWallet = serializeBigInts(allAccounts[0]);
+      }
+  } else {
+      configFile.defaultWallet = {};
+  }
+
+  fs.writeFileSync(configPath, JSON.stringify(configFile, null, 2));
 }
 
-// 2) Set Provider to Memory:
-// Initialize provider with default URL
-if(storedUrl) {
-    provider = new ethers.JsonRpcProvider(storedUrl);
-    currentUrl = storedUrl;
-    configFile.providerEndpoint = storedUrl;
-} else {
-    provider = new ethers.JsonRpcProvider(defaultUrl);
-    currentUrl = defaultUrl;
-    configFile.providerEndpoint = defaultUrl;
-}
-
-// 3) Compiler settings (compilers load lazily when a build needs them)
-const stored = storedCompConfig?.compiler ?? {};
-const defaultVersion = stored.version ?? extractLoadableVersion(solc.version());
-configFile.compiler = {
-  version: defaultVersion,
-  versions: stored.versions ?? [defaultVersion],
-  overrides: stored.overrides ?? {},
-  evmVersion: stored.evmVersion ?? null,   // null = compiler default
-  optimizer: stored.optimizer ?? false,
-  viaIR: stored.viaIR ?? false,
-  optimizerRuns: stored.optimizerRuns ?? 200,
-  compilePath: stored.compilePath ?? './build'
-};
-Object.assign(compConfig, {
-  optimizer: configFile.compiler.optimizer,
-  viaIR: configFile.compiler.viaIR,
-  optimizerRuns: configFile.compiler.optimizerRuns,
-  compilePath: configFile.compiler.compilePath
-});
-
-
-// 4) Set Default Account:
-if(allAccounts && allAccounts.length > 0) {
-    // Set the default account from stored wallets
-    const defWallet = configObj.defaultWallet;
-    if(defWallet.address) {
-        configFile.defaultWallet = serializeBigInts(defWallet);
-    } else {
-        configFile.defaultWallet = serializeBigInts(allAccounts[0]);
-    }
-} else {
-    configFile.defaultWallet = {};
-}
-
-
-// 5) Update config file
-fs.writeFileSync(configPath, JSON.stringify(configFile, null, 2));
+reloadConfig();
 
 /**
  * Replace the in-memory JSON-RPC provider.

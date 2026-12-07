@@ -64,7 +64,7 @@ export function help() {
         ['compOpts <gasOpt> <viaIR> [runs]', 'Optimizer, viaIR, and optimizer runs'],
         ['compInfo', 'Compiler configuration'],
         ['compPath <path>', 'Build output directory'],
-        ['build [path]', 'Compile Solidity files (default ./contracts)'],
+        ['build [path]', 'Compile Solidity (./contracts, or Foundry src)'],
         ['flatten <path> [output]', 'Flatten a file and its imports'],
         ['clean [path]', 'Delete the build directory (default ./build)'],
     ]);
@@ -99,10 +99,10 @@ export function help() {
 
     section('Directory', [
         ['where', 'Print the working directory'],
-        ['cd <path>', 'Change the working directory'],
-        ['ls [path]', 'List a directory, folders first'],
-        ['pushd [path]', 'Save the directory and enter another'],
-        ['popd', 'Return to the saved directory'],
+        ['cd <path>', 'Change directory and load that project'],
+        ['ls [path]', 'List a directory, folders first (hidden files omitted)'],
+        ['pushd [path]', 'Save the directory, enter another, and load that project'],
+        ['popd', 'Return to the saved directory and load that project'],
     ]);
 
     section('Your commands', [

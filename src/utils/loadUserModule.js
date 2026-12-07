@@ -40,7 +40,7 @@ const PROVIDED_PACKAGES = new Set(['ethers', 'semver', 'solc', 'typescript']);
 export async function loadUserModule(modulePath) {
   const abs = path.resolve(modulePath);
   if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
-    throw new Error(`Module not found: ${abs}`);
+    throw new Error(`❌ Module not found: ${abs}`);
   }
 
   const ext = path.extname(abs).toLowerCase();
@@ -52,7 +52,7 @@ export async function loadUserModule(modulePath) {
     imported = await importTypeScript(abs);
   } else {
     throw new Error(
-      `Unsupported module type "${ext}". Use .js, .mjs, .cjs, .ts, .mts, .cts, or .tsx.`
+      `❌ Unsupported module type "${ext}". Use .js, .mjs, .cjs, .ts, .mts, .cts, or .tsx.`
     );
   }
 
@@ -109,7 +109,7 @@ async function importRewritten(abs, originalError) {
     return await import(`${href}?v=${version}`);
   } catch (err) {
     throw new Error(
-      `Could not load ${abs} after rewriting imports to use EtherShell packages.\n${err.message}`
+      `❌ Could not load ${abs} after rewriting imports to use EtherShell packages.\n${err.message}`
     );
   }
 }
@@ -228,7 +228,7 @@ async function compileTypeScript(abs) {
     ts = (await import('typescript')).default ?? await import('typescript');
   } catch {
     throw new Error(
-      'This Node version cannot import TypeScript directly, and the `typescript` package is not installed. Install it next to EtherShell, or compile the module to JavaScript.'
+      '❌ This Node version cannot import TypeScript directly, and the `typescript` package is not installed. Install it next to EtherShell, or compile the module to JavaScript.'
     );
   }
 
@@ -265,7 +265,7 @@ function pickFunction(mod, abs) {
 
   if (!fn) {
     throw new Error(
-      `${abs} must export a function (default export, or a function named "command" or "run").`
+      `❌ ${abs} must export a function (default export, or a function named "command" or "run").`
     );
   }
   return fn;

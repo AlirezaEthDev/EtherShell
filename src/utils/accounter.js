@@ -120,7 +120,7 @@ async function _getAccArrInfo(_indices) {
         walletInfoArr.push(await _getAccountInfo(index));
     }
     if (!walletInfoArr) {
-        return `There are not such wallets!`;
+        return `❌ There are not such wallets!`;
     } else {
         return walletInfoArr;
     }

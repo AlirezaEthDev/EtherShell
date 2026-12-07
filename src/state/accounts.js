@@ -53,3 +53,16 @@ export function updateAccountMemory(allAccArr) {
 const { memAccArr, memHDAccArr } = updateAccountMemory(allAccounts);
 accounts = memAccArr;
 hdAccounts = memHDAccArr;
+
+/**
+ * Replace the in-memory wallet lists with `wallets.json` from the
+ * current working directory. Array identities stay the same.
+ * @returns {void}
+ */
+export function reloadAccounts() {
+    const loaded = getWalletJSON();
+    allAccounts.splice(0, allAccounts.length, ...loaded);
+    const split = updateAccountMemory(allAccounts);
+    accounts.splice(0, accounts.length, ...split.memAccArr);
+    hdAccounts.splice(0, hdAccounts.length, ...split.memHDAccArr);
+}

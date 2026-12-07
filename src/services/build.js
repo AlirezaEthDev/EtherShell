@@ -29,6 +29,39 @@ export { getCompilerOptions } from './configSync.js';
 const save = () => fs.writeFileSync(configPath, JSON.stringify(configFile, null, 2));
 const shortOf = (v) => v.match(/^v(\d+\.\d+\.\d+)/)[1];
 
+/**
+ * Directory `build` uses when no path is passed.
+ * Foundry is detected from `foundry.toml` (its `src` setting, or `src`).
+ * Otherwise `./contracts` is used when that folder exists (Hardhat).
+ * A `src` folder is the last fallback. `./contracts` is still returned
+ * when nothing matches, so the existing "no contracts" error stays.
+ * @returns {string}
+ */
+function defaultSourceDir() {
+  const foundryToml = path.resolve('foundry.toml');
+  if (fs.existsSync(foundryToml)) {
+    const text = fs.readFileSync(foundryToml, 'utf8');
+    const match = text.match(/^\s*src\s*=\s*['"]([^'"]+)['"]/m);
+    const srcRel = match?.[1] || 'src';
+    const srcAbs = path.resolve(srcRel);
+    if (fs.existsSync(srcAbs)) {
+      console.info(`📂 Foundry project. Compiling ${srcRel}`);
+      return srcAbs;
+    }
+  }
+
+  const contractsDir = path.resolve('contracts');
+  if (fs.existsSync(contractsDir)) return contractsDir;
+
+  const srcDir = path.resolve('src');
+  if (fs.existsSync(srcDir)) {
+    console.info('📂 Compiling src');
+    return srcDir;
+  }
+
+  return contractsDir;
+}
+
 export function setEvmVersion(name) {
   const c = configFile.compiler;
   if (name === undefined) return c.evmVersion ?? 'default (per compiler)';
@@ -117,13 +150,13 @@ export function compilerOptions(gasOptimizer, viaIR, optimizerRuns = 200) {
   try {
     // Validate input parameters
     if (typeof gasOptimizer !== 'boolean') {
-        throw new Error('Gas optimizer parameter must be a boolean');
+        throw new Error('❌ Gas optimizer parameter must be a boolean');
     }
     if (typeof viaIR !== 'boolean') {
-        throw new Error('ViaIR parameter must be a boolean');
+        throw new Error('❌ ViaIR parameter must be a boolean');
     }
     if (typeof optimizerRuns !== 'number' || optimizerRuns < 1) {
-        throw new Error('Optimizer runs must be a positive number');
+        throw new Error('❌ Optimizer runs must be a positive number');
     }
 
     // Update global configuration
@@ -153,7 +186,7 @@ export function compilerOptions(gasOptimizer, viaIR, optimizerRuns = 200) {
 
 /**
  * Compile Solidity smart contract(s)
- * @param {string} [fullPath] - Path to contract file or directory. Defaults to './contracts'
+ * @param {string} [fullPath] - Path to a contract file or directory. Defaults to `./contracts`, or to Foundry's `src` when that layout is detected.
  * @param {Array<string>} [selectedContracts] - Array of specific contract names to compile
  * @param {string} [buildPath] - Output directory for compiled artifacts. Defaults to the configured compile path.
  * @returns {Promise<void>} Resolves with no value. Failures are logged, not rejected.
@@ -172,7 +205,7 @@ export async function compile(fullPath, selectedContracts, buildPath){
 
     let fileExt;
     if(!fullPath) {
-      fullPath = path.resolve('.', 'contracts');
+      fullPath = defaultSourceDir();
     } else {
       fileExt = path.extname(fullPath);
     }
@@ -181,7 +214,7 @@ export async function compile(fullPath, selectedContracts, buildPath){
       const solFiles = collectSolFiles(fullPath);
       
       if(!solFiles.length){
-        throw 'There is no smart contract in the directory!';
+        throw '❌ There is no smart contract in the directory!';
       } else {
         for(let i = 0; i < solFiles.length; i++){
           await build(solFiles[i], selectedContracts, buildPath);
@@ -263,12 +296,12 @@ export function changeCompPath(newPath) {
  */
 export function flatten(fullPath, outFile) {
   if (!fullPath) {
-    throw new Error('flatten(): fullPath to the root Solidity file is required.');
+    throw new Error('❌ flatten(): fullPath to the root Solidity file is required.');
   }
 
   const entryPath = path.resolve(fullPath);
   if (!fs.existsSync(entryPath)) {
-    throw new Error(`flatten(): entry file does not exist: ${entryPath}`);
+    throw new Error(`❌ flatten(): entry file does not exist: ${entryPath}`);
   }
 
   const visited = new Set();
@@ -409,7 +442,7 @@ function generateAggregatedBytecodes(buildPath) {
 
     if (typeof bytecode !== 'string') {
       throw new TypeError(
-        `Invalid bytecode in ${filePath}: expected a JSON string`
+        `❌ Invalid bytecode in ${filePath}: expected a JSON string`
       );
     }
 

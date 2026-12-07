@@ -50,7 +50,7 @@ function compilerFile(version) {
 async function downloadCompiler(version, dest) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const res = await fetch(`${BIN_URL}/soljson-${version}.js`);
-  if (!res.ok) throw new Error(`Download failed (${res.status}) for ${version}`);
+  if (!res.ok) throw new Error(`❌ Download failed (${res.status}) for ${version}`);
 
   // Write to a temp file first so an interrupted download never leaves a corrupt cache file
   const tmp = `${dest}.part`;
@@ -79,7 +79,7 @@ export async function loadSolcVersion(version) {
 
 async function fetchReleaseList() {
   const res = await fetch(`${BIN_URL}/list.json`);
-  if (!res.ok) throw new Error(`Cannot fetch compiler list (${res.status})`);
+  if (!res.ok) throw new Error(`❌ Cannot fetch compiler list (${res.status})`);
   const text = await res.text();
   fs.mkdirSync(compilersDir, { recursive: true });
   fs.writeFileSync(LIST_FILE(), text);
@@ -90,12 +90,12 @@ async function fetchReleaseList() {
 export async function resolveVersion(input) {
   if (/^v\d+\.\d+\.\d+\+commit\.[0-9a-f]+$/.test(input)) return input;
   const short = String(input).replace(/^v/, '');
-  if (!/^\d+\.\d+\.\d+$/.test(short)) throw new Error(`Invalid compiler version: ${input}`);
+  if (!/^\d+\.\d+\.\d+$/.test(short)) throw new Error(`❌ Invalid compiler version: ${input}`);
 
   let list = fs.existsSync(LIST_FILE()) ? JSON.parse(fs.readFileSync(LIST_FILE(), 'utf8')) : null;
   if (!list?.releases?.[short]) list = await fetchReleaseList();   // refresh only if unknown
   const file = list.releases[short];
-  if (!file) throw new Error(`Unknown Solidity version: ${input}`);
+  if (!file) throw new Error(`❌ Unknown Solidity version: ${input}`);
   return file.replace(/^soljson-/, '').replace(/\.js$/, '');
 }
 
@@ -128,7 +128,7 @@ async function selectCompiler(fullPath, sources) {
     const full = await resolveVersion(opts.overrides[rel]);
     const short = full.match(/^v(\d+\.\d+\.\d+)/)[1];
     if (evm && !supportsEvm(short, evm))
-      throw new Error(`${rel}: override solc ${short} cannot target evmVersion "${evm}" (needs >= ${EVM_MIN_SOLC[evm]})`);
+      throw new Error(`❌ ${rel}: override solc ${short} cannot target evmVersion "${evm}" (needs >= ${EVM_MIN_SOLC[evm]})`);
     return { solc: await getSolc(full), short, rel };
   }
 
@@ -142,7 +142,7 @@ async function selectCompiler(fullPath, sources) {
     const why = byPragma.length
       ? `${byPragma.map((c) => c.short).join(', ')} match the pragma but cannot target evmVersion "${evm}" (needs solc >= ${EVM_MIN_SOLC[evm]}).`
       : `No configured compiler satisfies the pragmas (${ranges.join(' | ')}).`;
-    throw new Error(`${rel}: ${why} Configured: ${candidates.map((c) => c.short).join(', ')}. Add one with: compAdd <version>`);
+    throw new Error(`❌ ${rel}: ${why} Configured: ${candidates.map((c) => c.short).join(', ')}. Add one with: compAdd <version>`);
   }
   const chosen = ok.find((c) => c.full === opts.version) ?? ok.sort((a, b) => semver.rcompare(a.short, b.short))[0];
   return { solc: await getSolc(chosen.full), short: chosen.short, rel };

@@ -20,7 +20,7 @@ export function extractLoadableVersion(fullVersion) {
   // Match version number and commit hash from full version string
   const match = fullVersion.match(/(\d+\.\d+\.\d+)\+commit\.([a-f0-9]+)/);
   if (!match) {
-    throw new Error(`Unable to extract version from: ${fullVersion}`);
+    throw new Error(`❌ Unable to extract version from: ${fullVersion}`);
   }
   return `v${match[1]}+commit.${match[2]}`;
 }

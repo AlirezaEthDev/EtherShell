@@ -46,7 +46,7 @@ function readRegistry() {
   if (!fs.existsSync(file)) return [];
   const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (!Array.isArray(parsed)) {
-    throw new Error(`${file} is not a command list.`);
+    throw new Error(`❌ ${file} is not a command list.`);
   }
   return parsed;
 }
@@ -69,14 +69,14 @@ function writeRegistry(records) {
 function assertFreeName(name) {
   if (typeof name !== 'string' || !/^[A-Za-z_$][\w$]*$/.test(name)) {
     throw new Error(
-      `Command name "${name}" is not valid. Use a JavaScript identifier such as gasNow.`
+      `❌ Command name "${name}" is not valid. Use a JavaScript identifier such as gasNow.`
     );
   }
   if (BUILTIN_COMMANDS.has(name) || (r?.context && r.context[name] !== undefined)) {
-    throw new Error(`Command "${name}" already exists in EtherShell. Choose another name.`);
+    throw new Error(`❌ Command "${name}" already exists in EtherShell. Choose another name.`);
   }
   if (readRegistry().some((record) => record.name === name)) {
-    throw new Error(`Command "${name}" is already defined. Remove it with removeCmd ${name} first.`);
+    throw new Error(`❌ Command "${name}" is already defined. Remove it with removeCmd ${name} first.`);
   }
 }
 
@@ -105,11 +105,11 @@ function bind(record, fn) {
  */
 export async function addCmd(name, modulePath, ...descriptionParts) {
   if (!modulePath) {
-    throw new Error('Usage: addCmd <name> <modulePath> <description>');
+    throw new Error('❌ Usage: addCmd <name> <modulePath> <description>');
   }
   const description = descriptionParts.map(String).join(' ').trim();
   if (!description) {
-    throw new Error('Usage: addCmd <name> <modulePath> <description>');
+    throw new Error('❌ Usage: addCmd <name> <modulePath> <description>');
   }
 
   assertFreeName(name);
@@ -154,7 +154,7 @@ export function removeCmd(name) {
   const records = readRegistry();
   const next = records.filter((record) => record.name !== name);
   if (next.length === records.length) {
-    throw new Error(`No user command named "${name}".`);
+    throw new Error(`❌ No user command named "${name}".`);
   }
   writeRegistry(next);
   if (r?.context) delete r.context[name];

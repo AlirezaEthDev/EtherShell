@@ -17,7 +17,7 @@ import {
     setDefaultAccount
  } from '../utils/accounter.js';
 import { w2CJSONPath } from '../utils/paths.js';
-import { updateWalletJSON } from '../utils/storage.js';
+import { updateWalletJSON, getContractJSON } from '../utils/storage.js';
 import { w2cObj } from '../state/walletContracts.js';
 import { allAccounts, accounts, hdAccounts } from '../state/accounts.js';
 import fs from 'fs';
@@ -35,18 +35,18 @@ export { allAccounts, accounts, hdAccounts };
  */
 export function addAccounts(privKeyArr) {
     if(!privKeyArr){
-        throw `You need to add at least one private key. If you have no private key you can create new accounts by 'newAccounts()'! `;
+        throw `❌ You need to add at least one private key. If you have no private key you can create new accounts by 'newAccounts()'! `;
     }
 
     if(!privKeyArr.length){
-        throw `You need to add at least one private key. If you have no private key you can create new accounts by 'newAccounts()'! `;
+        throw `❌ You need to add at least one private key. If you have no private key you can create new accounts by 'newAccounts()'! `;
     }
 
     let newAccObj;
     const dupWallet = detectDupWallet(privKeyArr);
 
     if(dupWallet.status) {
-        throw `Wallets may NOT be duplicated! You are adding wallet index ${dupWallet.index} again!`
+        throw `❌ Wallets may NOT be duplicated! You are adding wallet index ${dupWallet.index} again!`
     }
 
     const newFrom = allAccounts.length;
@@ -72,7 +72,8 @@ export function addAccounts(privKeyArr) {
             newAccObj = {
                 index: allAccounts.length,
                 address: newAccount.address,
-                privateKey: privKey
+                privateKey: privKey,
+                type: 'user-imported'
             }
             allAccounts.push(newAccObj);
             updateWalletJSON(allAccounts);
@@ -230,7 +231,7 @@ export function deleteAccount(accPointer) {
             deleteByIndex(indicesToDelete[i]);
         }
     } else {
-        throw `Input ${accPointer} is NOT valid. Valid values are wallet index, address, and mnemonic.`;
+        throw `❌ Input ${accPointer} is NOT valid. Valid values are wallet index, address, and mnemonic.`;
     }
     fs.writeFileSync(w2CJSONPath, JSON.stringify(serializeBigInts(w2cObj), null, 2));
     return allAccounts
@@ -300,7 +301,7 @@ export async function connectWallet(count) {
 export async function getWalletInfo(accPointer) {
     try {
         if(!accPointer && accPointer != 0) {
-            throw new Error('Error: Empty input is NOT valid!');
+            throw new Error('❌ Empty input is NOT valid!');
         }
 
         if(typeof accPointer === 'number') {
@@ -330,7 +331,7 @@ export async function getWalletInfo(accPointer) {
 export function changeDefaultAccount(accPointer) {
     try {
         if(!accPointer && accPointer != 0) {
-            throw new Error('Error: Empty input is NOT valid!');
+            throw new Error('❌ Empty input is NOT valid!');
         }
 
         if(typeof accPointer === 'number') {
@@ -346,7 +347,7 @@ export function changeDefaultAccount(accPointer) {
         if(ethers.isHexString(accPointer, 32)) {
             const dupWallet = detectDupWallet(accPointer);
             if(dupWallet.status) {
-                throw `Wallets may NOT be duplicated! You are adding wallet index ${dupWallet.index} again!`
+                throw `❌ Wallets may NOT be duplicated! You are adding wallet index ${dupWallet.index} again!`
             }
             const newAccount = new ethers.Wallet(accPointer, provider);
             const newAccObj = {
@@ -378,7 +379,7 @@ export function contractOf(pointer) {
         if(0 <= pointer && pointer <= allAccounts.length - 1) {
             walletAddr = allAccounts[pointer].address;
         } else {
-            throw `Wallet index is NOT valid. Valid value is integer between 0 and ${allAccounts.length - 1}`;
+            throw `❌ Wallet index is NOT valid. Valid value is integer between 0 and ${allAccounts.length - 1}`;
         }
         // If the pointer is wallet address
     } else if(ethers.isAddress(pointer)) {
@@ -387,17 +388,32 @@ export function contractOf(pointer) {
             account => account.address?.toLowerCase() === pointer.toLowerCase()
         );
         if (!wallet) {
-            throw `Wallet address NOT imported before!`;
+            throw `❌ Wallet address NOT imported before!`;
         }
         walletAddr = wallet.address;
     } else {
-        throw `The input is neither index nor address!`
+        throw `❌ The input is neither index nor address!`
     }
     // Return deployed contracts of wallet
     if(!Array.isArray(w2cObj[walletAddr])) {
         w2cObj[walletAddr] = [];
     }
-    return w2cObj[walletAddr];
+    return w2cObj[walletAddr].map((spec) => withDeployType(spec));
+}
+
+/**
+ * deployType stored on the wallet-to-contract record, or the matching
+ * registry record when an older entry does not have the field yet.
+ * @param {Object} spec
+ * @returns {Object}
+ */
+function withDeployType(spec) {
+    if (spec.deployType) return spec;
+    const found = getContractJSON().find((contract) =>
+        String(contract.address).toLowerCase() === String(spec.address).toLowerCase()
+        && String(contract.chainId) === String(spec.chainId)
+    );
+    return { ...spec, deployType: found?.deployType ?? null };
 }
 
 /**
@@ -419,14 +435,14 @@ function _deriveHDAccounts(phrase, count, type) {
 
     const existingPhrase = allAccounts.find(wallet => wallet.phrase == normalizedPhrase);
     if(existingPhrase) {
-        throw `Error: HD wallet with this mnemonic phrase already exists at index ${existingPhrase.index}!`
+        throw `❌ HD wallet with this mnemonic phrase already exists at index ${existingPhrase.index}!`
     }
     
     for (let i = 0; i < count; i++) {
         const hdWallet = hdNode.derivePath(`44'/60'/0'/0/${i}`);
         const dupHDWallet = detectDupWallet(hdWallet.privateKey);
         if(dupHDWallet.status) {
-            throw `Error: Wallets may NOT be duplicated! You are adding wallet index ${dupHDWallet.index} again!`
+            throw `❌ Wallets may NOT be duplicated! You are adding wallet index ${dupHDWallet.index} again!`
         } else {
             newAccObj = {
                 index: allAccounts.length,

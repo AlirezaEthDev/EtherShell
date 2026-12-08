@@ -84,20 +84,44 @@ export function currentDir() {
 /**
  * Print directory entries, directories first, then files, each group sorted.
  * A directory name is printed with a trailing slash. A symlink is marked.
+ * Names that start with `.` are hidden unless `-force` is passed.
+ * `-hidden` lists only those names (`ls -force -hidden`).
  * Prints usage or the error instead of throwing.
- * @param {string} [directory='.'] - Directory to list.
+ * @param {...string} args - Optional path and the flags `-force` and `-hidden`, in any order.
  * @returns {void}
  */
-export function listDir(directory = '.') {
-    if (typeof directory !== 'string' || directory.trim() === '') {
-        console.log('💡 Usage: ls or ls path/to/directory');
-        return;
+export function listDir(...args) {
+    let directory = '.';
+    let showHidden = false;
+    let onlyHidden = false;
+
+    if (args.length > 0) {
+        const paths = [];
+        for (const arg of args) {
+            if (typeof arg !== 'string' || arg.trim() === '') {
+                console.log('💡 Usage: ls [path] [-force] [-hidden]');
+                return;
+            }
+            if (arg === '-force') showHidden = true;
+            else if (arg === '-hidden') onlyHidden = true;
+            else paths.push(arg);
+        }
+        if (paths.length > 1) {
+            console.log('💡 Usage: ls [path] [-force] [-hidden]');
+            return;
+        }
+        if (paths.length === 1) directory = paths[0];
     }
 
     try {
         const target = resolve(directory);
         const entries = readdirSync(target, { withFileTypes: true })
-            .filter((entry) => !entry.name.startsWith('.'));
+            .filter((entry) => {
+                const hidden = entry.name.startsWith('.');
+                if (onlyHidden) return hidden;
+                if (!showHidden && hidden) return false;
+                return true;
+            });
 
         // Show directories first, then sort entries alphabetically.
         entries.sort((a, b) => {

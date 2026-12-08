@@ -100,7 +100,7 @@ export function help() {
     section('Directory', [
         ['where', 'Print the working directory'],
         ['cd <path>', 'Change directory and load that project'],
-        ['ls [path]', 'List a directory, folders first (hidden files omitted)'],
+        ['ls [path] [-force] [-hidden]', 'List a directory. -force includes hidden names. -hidden lists only those'],
         ['pushd [path]', 'Save the directory, enter another, and load that project'],
         ['popd', 'Return to the saved directory and load that project'],
     ]);

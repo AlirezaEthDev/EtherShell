@@ -45,13 +45,16 @@ function defaultSourceDir() {
     const srcRel = match?.[1] || 'src';
     const srcAbs = path.resolve(srcRel);
     if (fs.existsSync(srcAbs)) {
-      console.info(`📂 Foundry project. Compiling ${srcRel}`);
+      console.info(`📂 Compiling ${srcRel}`);
       return srcAbs;
     }
   }
 
   const contractsDir = path.resolve('contracts');
-  if (fs.existsSync(contractsDir)) return contractsDir;
+  if (fs.existsSync(contractsDir)) {
+    console.info('📂 Compiling contracts');
+    return contractsDir;
+  }
 
   const srcDir = path.resolve('src');
   if (fs.existsSync(srcDir)) {

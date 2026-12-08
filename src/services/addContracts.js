@@ -321,10 +321,8 @@ export async function deploy(contractName, args, accIndex, chain, abiLoc, byteco
  * @param {number} [accIndex] - Wallet index. Defaults to the configured default wallet.
  * @param {string} abiLoc - ABI JSON path. Defaults to `${contractName}_abi` in `build.json`.
  * @param {string} [chain] - JSON-RPC URL. Defaults to the active provider.
- * @returns {Promise<Object>} Registry fields for the new contract, without the proxy.
- *   Rejects after the error is logged.
- * @throws {Error} When the address is missing, has no code on this network,
- *   the wallet or ABI cannot be loaded, or the contract is already registered on this chain.
+ * @returns {Promise<Object|undefined>} Registry fields for the new contract, without the proxy.
+ *   On failure the error message is printed once, without a stack trace, and the function returns.
  * @example
  * addContract('USDT', '0xdac17f958d2ee523a2206206994597c13d831ec7', 0, './abis/USDT.json');
  */
@@ -364,8 +362,8 @@ export async function addContract(contractName, contractAddr, accIndex, abiLoc, 
 
         return rest;
     } catch(err) {
-        console.error(err);
-        throw err;
+        const message = err instanceof Error ? err.message : String(err);
+        console.error(message);
     }
 }
 

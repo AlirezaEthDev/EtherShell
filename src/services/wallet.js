@@ -402,18 +402,25 @@ export function contractOf(pointer) {
 }
 
 /**
- * deployType stored on the wallet-to-contract record, or the matching
- * registry record when an older entry does not have the field yet.
+ * Registry index and deployType for one wallet-to-contract record.
+ * `index` is the contract's index in `contracts.json`, not its place
+ * in this wallet's list. Older records that do not store `deployType`
+ * take it from the matching registry entry.
  * @param {Object} spec
  * @returns {Object}
  */
 function withDeployType(spec) {
-    if (spec.deployType) return spec;
     const found = getContractJSON().find((contract) =>
         String(contract.address).toLowerCase() === String(spec.address).toLowerCase()
         && String(contract.chainId) === String(spec.chainId)
     );
-    return { ...spec, deployType: found?.deployType ?? null };
+    return {
+        index: found?.index ?? null,
+        address: spec.address,
+        deployedOn: spec.deployedOn,
+        chainId: spec.chainId,
+        deployType: spec.deployType ?? found?.deployType ?? null
+    };
 }
 
 /**

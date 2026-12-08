@@ -86,7 +86,7 @@ An interactive Node.js console for Solidity smart contract development. Write, c
 - **Node Signer Integration** – Derive the well-known Hardhat/Anvil accounts, store their keys locally as `node-managed`, and sign with them.
 - **TypeScript Code Generation** – Auto‑generate TypeScript types from ABIs into a `types/` directory under the build path.
 - **Gas Optimization Controls** – Configure optimizer enable flag, runs, and `viaIR`.
-- **Built-in Directory Commands** – Move around the file system with `where`, `cd`, `ls`, `pushd`, and `popd` without leaving the shell.
+- **Built-in Directory Commands** – Move around the file system with `where`, `cd`, `ls`, `pushd`, and `popd` without leaving the shell. `ls` hides names that start with `.` unless you pass `-force`.
 - **Help and about** – `help` lists the commands. `about` introduces EtherShell, with clickable links and a donation address.
 - **Your own commands** – `addCmd` loads a JavaScript or TypeScript module from anywhere on disk and keeps it for every project.
 - **Persistent Configuration** – Store provider, default wallet, compiler settings, wallets, and contracts in the `./ethershell` directory. Downloaded compilers are cached in `./ethershell/compilers`.
@@ -710,7 +710,7 @@ EtherShell includes small shell-style commands for moving around the file system
 |------------------------|--------------------------------------------------------------------------|
 | `where`                | Print the current working directory                                      |
 | `cd <path>`            | Change the current directory and print the new location                  |
-| `ls [path]`            | List a directory: folders first (with a trailing `/`), then files, sorted by name |
+| `ls [path] [-force] [-hidden]` | List a directory: folders first (with a trailing `/`), then files, sorted by name. Names starting with `.` are hidden unless `-force` is set. `-hidden` lists only those names |
 | `pushd [path]`         | Save the current directory on a stack and move to `path`. With no argument it swaps with the most recently saved directory |
 | `popd`                 | Return to the most recently saved directory and remove it from the stack |
 
@@ -723,9 +723,23 @@ EtherShell> ls
 Contents of: /home/me/my-project/contracts
 tokens/
 MyToken.sol
+
+// Include names that start with `.` (folders, then files)
+EtherShell> ls -force
+.git/
+.env
+tokens/
+MyToken.sol
+
+// Only names that start with `.`
+EtherShell> ls -force -hidden
+.git/
+.env
 EtherShell> popd
 "/home/me/my-project"
 ```
+
+`ls` with no flags skips names that start with `.`. `ls -force` lists those names together with the rest. `ls -force -hidden` lists only the names that start with `.`. The path and the flags can be written in either order, for example `ls ./contracts -force`.
 
 `pushd` and `popd` print the stack with the current directory first. The stack lives only for the current session. A path that contains spaces needs quotes, so write it with parentheses, for example `cd('../my project')`.
 
@@ -889,7 +903,7 @@ Selecting contracts by name for `build` uses a quoted array: `build(path, ['Name
 |------------------|--------------------------------------------------|
 | `where`          | Print the current directory                      |
 | `cd <path>`      | Change the current directory                     |
-| `ls [path]`      | List directory contents                          |
+| `ls [path] [-force] [-hidden]` | List a directory. `-force` includes names starting with `.`. `-hidden` lists only those |
 | `pushd [path]`   | Save the current directory and move to `path`    |
 | `popd`           | Return to the most recently saved directory      |
 | `help`           | List the built-in commands                       |

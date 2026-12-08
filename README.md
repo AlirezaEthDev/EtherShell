@@ -1,13 +1,9 @@
-<table align="center">
-  <tr>
-    <td align="center">
-      <img src="logo/for-README.png" alt="The logo of EtherShell" width="300">
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="logo/for-README.png" alt="The logo of EtherShell" width="300">
+</p>
 
 <h1 align="center">🚀 BUILD A MORE OPEN WORLD 🚀</h1>
-<h1 align="center">Interactive Solidity Smart Contract Console</h2>
+<h1 align="center">Interactive Solidity Smart Contract Console</h1>
 <h3 align="center">⚠️ WARNING: This package is in ALPHA testing, NOT production ready ⚠️</h3>
 
 An interactive Node.js console for Solidity smart contract development. Write, compile, deploy, and manage smart contracts directly from the shell with an intuitive, Solidity-focused developer experience.
@@ -33,7 +29,7 @@ An interactive Node.js console for Solidity smart contract development. Write, c
     - [HD Wallet Management](#hd-wallet-management)
     - [Connect to Node‑Managed Accounts](#connect-to-nodemanaged-accounts)
     - [View Wallets](#view-wallets)
-    - [Find Contracts Deployed by a Wallet](#find-contracts-deployed-by-a-wallet)
+    - [Default Wallet](#default-wallet)
     - [Delete Wallets](#delete-wallets)
   - [3. Solidity Compilation](#3-solidity-compilation)
     - [Configure Compiler](#configure-compiler)
@@ -45,6 +41,7 @@ An interactive Node.js console for Solidity smart contract development. Write, c
     - [Add Existing Contracts](#add-existing-contracts)
     - [Restore Stored Contracts](#restore-stored-contracts)
     - [Remove Contracts](#remove-contracts)
+    - [Find Contracts Deployed by a Wallet](#find-contracts-deployed-by-a-wallet)
   - [5. Contract Interaction](#5-contract-interaction)
     - [View Contracts](#view-contracts)
     - [Call Contract Functions](#call-contract-functions)
@@ -191,7 +188,7 @@ EtherShell> newWallet 5
 
 `newWallet` persists wallets into `./ethershell/wallets.json`. Each call returns only the wallets it just created.
 
-`newWallet`, `newHDWallet`, and `addHDWallet` do **not** change the default wallet. At startup EtherShell keeps `defaultWallet` from `config.json` when that record has an address. If no default is saved and at least one wallet is already stored, the wallet at index `0` becomes the default. Run `changeDefWallet` when you want a different one.
+`newWallet`, `newHDWallet`, and `addHDWallet` do **not** change the default wallet. See [Default Wallet](#default-wallet).
 
 #### Import Existing Wallets
 
@@ -234,10 +231,15 @@ To import an HD wallet from a known mnemonic, the phrase has to be written as a 
 ```text
 // For Hardhat, Anvil, or other local nodes that use the public dev mnemonic
 EtherShell> connectWallet
+// Short name
+EtherShell> connWallet
 
 // Derive only the first 5 accounts
 EtherShell> connectWallet 5
+EtherShell> connWallet 5
 ```
+
+`connWallet` is the short name for `connectWallet`.
 
 Local nodes do not hand out private keys over JSON-RPC. `connectWallet` derives accounts from the public Hardhat/Anvil mnemonic (`test test test test test test test test test test test junk`) on `m/44'/60'/0'/0/i`, stores the keys, and marks them `type: 'node-managed'`. Because the keys are stored, these accounts can sign `deploy`, `addContract`, `restoreContract`, and `{ from }`. They are still development keys. Do not use them on mainnet.
 
@@ -261,56 +263,58 @@ EtherShell> walletInfo 0x1234...5678
 
 // Several wallets, lowest index first
 EtherShell> walletInfo([0, 2, 1])
+```
 
+`walletInfo` returns `index`, `address`, `privateKey`, `type`, `nonce`, and `balance` (plus `phrase`, `path`, and `depth` for HD accounts). It needs an index, an address, or an array of indices. An empty call is an error. An array is returned from the lowest index to the highest, and it has to be written with parentheses. Address lookups compare the text exactly, so type the address in the same form that `wallets` prints (checksummed).
+
+#### Default Wallet
+
+The default wallet is the account EtherShell signs with when `deploy`, `addContract`, and `restoreContract` do not name another wallet. It is separate from the wallet list: creating or importing a wallet does not change it.
+
+```text
 // View the default wallet
 EtherShell> defWallet
 
-// Change default account
+// Change the default account by index
 EtherShell> changeDefWallet 0
+
 // or by address
 EtherShell> changeDefWallet 0x1234...5678
+
 // or import a private key and set it as default in one command
 EtherShell> changeDefWallet 0xPrivateKeyHere
 ```
 
-`walletInfo` returns `index`, `address`, `privateKey`, `type`, `nonce`, and `balance` (plus `phrase`, `path`, and `depth` for HD accounts). It needs an index, an address, or an array of indices. An empty call is an error. An array is returned from the lowest index to the highest, and it has to be written with parentheses.
+At startup EtherShell keeps `defaultWallet` from `config.json` when that record has an address. If no default is saved and at least one wallet is already stored, the wallet at index `0` becomes the default.
 
-Address lookups on `walletInfo` and `changeDefWallet` compare the text exactly, so type the address in the same form that `wallets` prints (checksummed). `changeDefWallet <index>` and `changeDefWallet <address>` save the default wallet to `config.json`. Index `0` is a real wallet, not "no argument". A private key imported through `changeDefWallet` becomes the default wallet for the session and is kept in memory, but this command does not write it to `wallets.json`; use `addWallet` to store it. A key that is already stored is rejected as a duplicate.
-
-#### Find Contracts Deployed by a Wallet
-
-```text
-// By wallet index
-EtherShell> depContOf 0
-[
-  { address: '0xabcd...ef01', deployedOn: 'sepolia', chainId: '11155111' }
-]
-
-// By wallet address (case-insensitive)
-EtherShell> depContOf 0x1234...5678
-```
-
-`depContOf` reads `./ethershell/wallet2contract.json`, which `deploy`, `addContract`, and `restoreContract` update. It throws if the index is out of range or the address was never imported.
+Address lookups compare the text exactly, so type the address in the same form that `wallets` prints (checksummed). `changeDefWallet <index>` and `changeDefWallet <address>` save the default wallet to `config.json`. Index `0` is a real wallet, not "no argument". A private key passed to `changeDefWallet` becomes the default wallet for the session and is kept in memory, but this command does not write it to `wallets.json`; use `addWallet` to store it. A key that is already stored is rejected as a duplicate.
 
 #### Delete Wallets
 
 ```text
 // Delete by index (0 deletes only the first wallet)
 EtherShell> removeWallet 0
+// Short name
+EtherShell> rmWallet 0
 
 // Delete by address
 EtherShell> removeWallet 0x1234...5678
+EtherShell> rmWallet 0x1234...5678
 
 // Delete several wallets by index
 EtherShell> removeWallet 2 3
+EtherShell> rmWallet 2 3
 
 // Delete ALL wallets
 EtherShell> removeWallet
+EtherShell> rmWallet
 ```
+
+`rmWallet` is the short name for `removeWallet`. Both commands do the same thing.
 
 Deletion updates the in‑memory arrays, re-numbers the remaining wallets so indices stay consecutive, removes that wallet's contract list from `wallet2contract.json`, and rewrites `./ethershell/wallets.json`. If the removed wallet is the default one, the default entry in `config.json` is cleared. Run `allWallets` again before using indices after a deletion.
 
-> **Warning:** `removeWallet` with no argument deletes every wallet. `removeWallet 0` deletes only index 0.
+> **Warning:** `removeWallet` or `rmWallet` with no argument deletes every wallet. `removeWallet 0` deletes only index 0.
 
 To delete all accounts derived from a mnemonic, write the phrase as a quoted string: `removeWallet('word word word ...')`.
 
@@ -371,9 +375,6 @@ EtherShell> compInfo
 // Get current config info
 EtherShell> configInfo
 
-// Get default wallet
-EtherShell> defWallet
-
 // Change build output path
 EtherShell> compPath ./custom-build
 ```
@@ -414,6 +415,10 @@ EtherShell> build ./contracts/MyToken.sol
 
 // Compile every .sol file under a directory
 EtherShell> build ./contracts/tokens
+
+// path, contract names to keep, and output directory.
+// The name list is an array, so this form uses parentheses.
+EtherShell> build('./contracts/MyToken.sol', ['MyToken', 'OtherContract'], './custom-build')
 
 // Clean build directory
 EtherShell> clean
@@ -535,7 +540,7 @@ All added/deployed contracts are also stored in `./ethershell/contracts.json`.
 
 #### Restore Stored Contracts
 
-Use `restoreContract` after restarting EtherShell to make previously deployed or added contracts available by name again. It takes no arguments and recreates contract proxies from the saved names, addresses, and ABI paths in the contract registry loaded from `./ethershell/contracts.json` at startup. It does not compile or redeploy contracts, send transactions, or restore on-chain state. Each proxy keeps the index and `deployType` saved on its record.
+Use `restoreContract` (short name `rsContract`) after restarting EtherShell to make previously deployed or added contracts available by name again. It takes no arguments and recreates contract proxies from the saved names, addresses, and ABI paths in the contract registry loaded from `./ethershell/contracts.json` at startup. It does not compile or redeploy contracts, send transactions, or restore on-chain state. Each proxy keeps the index and `deployType` saved on its record.
 
 Start EtherShell from the same project root, then confirm the network and select an existing wallet with a private key before restoring:
 
@@ -550,6 +555,8 @@ EtherShell> changeDefWallet 0
 
 // Restore all registered contracts into the current session
 EtherShell> restoreContract
+// Short name
+EtherShell> rsContract
 Stored contracts instantiating ...
 All stored contracts instantiated!
 
@@ -571,17 +578,38 @@ EtherShell> MyToken.balanceOf('0x1234...5678')
 ```text
 // Remove one contract record by index, including index 0
 EtherShell> removeContract 0
+// Short name
+EtherShell> rmContract 0
 
 // Remove several records
 EtherShell> removeContract 1 2
+EtherShell> rmContract 1 2
 
 // Remove ALL contract records
 EtherShell> removeContract
+EtherShell> rmContract
 ```
+
+`rmContract` is the short name for `removeContract`. Both commands do the same thing.
 
 `removeContract` deletes the selected records from memory, from `./ethershell/contracts.json`, and from `./ethershell/wallet2contract.json`, then re-numbers the remaining records. It accepts only registry indices (use `contracts` to see them), not names or addresses. Several indices can be typed as separate numbers (`removeContract 1 2`) or as one array (`removeContract([0, 2])`). Indices are removed from highest to lowest so earlier deletions do not shift the ones still to come. It does not remove the contract variable (for example `MyToken`) from the running shell; restart EtherShell to clear it.
 
-> **Warning:** `removeContract` with no argument removes every record. `removeContract 0` removes only the record at index 0.
+> **Warning:** `removeContract` or `rmContract` with no argument removes every record. `removeContract 0` removes only the record at index 0.
+
+#### Find Contracts Deployed by a Wallet
+
+```text
+// By wallet index
+EtherShell> depContOf 0
+[
+  { address: '0xabcd...ef01', deployedOn: 'sepolia', chainId: '11155111' }
+]
+
+// By wallet address (case-insensitive)
+EtherShell> depContOf 0x1234...5678
+```
+
+`depContOf` reads `./ethershell/wallet2contract.json`, which `deploy`, `addContract`, and `restoreContract` update. It throws if the index is out of range or the address was never imported.
 
 ### 5. Contract Interaction
 
@@ -721,8 +749,12 @@ EtherShell> addCmd gasNow D:/cmds/gasNow.ts Print the current gas price
 
 EtherShell> cmds
 EtherShell> removeCmd gasNow
+// Short name
+EtherShell> rmCmd gasNow
 🗑️  Command gasNow removed.
 ```
+
+`rmCmd` is the short name for `removeCmd`.
 
 The file must export a function as `default`, `command`, or `run`. The name cannot match a built-in command. Saved commands live in `~/.ethershell/commands.json`, not in the project `./ethershell` folder.
 
@@ -730,8 +762,12 @@ The file must export a function as `default`, `command`, or `run`. The name cann
 
 ```text
 EtherShell> exit
+// Short name
+EtherShell> q
 👋 Goodbye 👋
 ```
+
+`q` is the short name for `exit`. Both close the shell.
 
 ## 🎯 Complete Usage Example
 
@@ -804,14 +840,14 @@ Arguments in `<angle brackets>` are required and arguments in `[square brackets]
 | `newWallet [count]`                  | Create random wallets. Does not change the default wallet |
 | `addWallet <privateKey>`             | Import a wallet from a private key                       |
 | `newHDWallet [count]`                | Create an HD wallet with a new random mnemonic (default 10) |
-| `connectWallet [count]`              | Derive local-node accounts. Alias: `conWallet`           |
+| `addHDWallet <phrase> [count]`       | Import an HD wallet from a mnemonic. The phrase is quoted, so use parentheses |
+| `connectWallet [count]`              | Derive local-node accounts. Alias: `connWallet`          |
 | `wallets`                            | View regular accounts                                    |
 | `hdWallets`                          | View HD accounts                                         |
 | `allWallets`                         | View all accounts                                        |
 | `walletInfo <index, address, or [indices]>` | Get wallet details (balance, nonce). An array needs parentheses |
-| `changeDefWallet <index, address, or privateKey>` | Set default account                         |
-| `defWallet`                          | Get default account from config                          |
-| `depContOf <index or address>`       | List contracts recorded for a wallet                     |
+| `defWallet`                          | Show the default wallet                                  |
+| `changeDefWallet <index, address, or privateKey>` | Set the default wallet                      |
 | `removeWallet [index, address, or several indices]` | Delete account(s). Alias: `rmWallet`. No argument deletes all |
 
 `addHDWallet(phrase, [count])` and `removeWallet('<mnemonic>')` take a quoted mnemonic, so they are written with parentheses.
@@ -830,7 +866,7 @@ Arguments in `<angle brackets>` are required and arguments in `[square brackets]
 | `compInfo`                               | Get current compiler configuration                     |
 | `configInfo`                             | Get full configuration object                          |
 | `compPath <newPath>`                     | Change build output path                               |
-| `build [path]`                           | Compile contracts (default `./contracts`)              |
+| `build [path] [names] [output]`          | Compile contracts. Default path is `./contracts`. A name list is an array, so write `build(path, ['Name'], output)` |
 | `clean [path]`                           | Delete build directory (default `./build`)             |
 | `flatten <path> [output]`                | Flatten a Solidity file and its imports into one file  |
 
@@ -845,6 +881,7 @@ Selecting contracts by name for `build` uses a quoted array: `build(path, ['Name
 | `restoreContract`                                                         | Restore stored proxies. Alias: `rsContract`               |
 | `removeContract [index or several indices]`                               | Remove records. Alias: `rmContract`. No argument removes all |
 | `contracts [index, address, or name]`                                     | List contracts or get one                     |
+| `depContOf <index or address>`                                            | List contracts recorded for a wallet          |
 
 ### Shell Commands
 
@@ -859,8 +896,8 @@ Selecting contracts by name for `build` uses a quoted array: `build(path, ['Name
 | `about`          | What EtherShell is, and who built it             |
 | `addCmd <name> <path> <description>` | Add a JS or TS command for every project |
 | `cmds`           | List commands you added                          |
-| `removeCmd <name>` | Remove a command you added                     |
-| `exit`           | Close EtherShell                                 |
+| `removeCmd <name>` | Remove a command you added. Alias: `rmCmd`       |
+| `exit`           | Close EtherShell. Alias: `q`                     |
 
 <a id="setup-for-development"></a>
 

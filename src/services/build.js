@@ -1,8 +1,7 @@
 /**
- * @fileoverview Solidity compiler commands and compilation.
- * @description Compiler pool, EVM target, optimizer, flatten, and `build`.
- * `compInfo` (`getCompilerOptions`) is implemented next to the config object
- * and re-exported here so the shell import path does not change.
+ * @fileoverview Solidity compiler management and contract compilation
+ * @description Manages Solidity compiler versions, compilation settings, and
+ * provides functions to compile smart contracts with customizable options.
  * @module build
  */
 
@@ -24,46 +23,8 @@ import {
   compConfig
 } from './configSync.js';
 
-export { getCompilerOptions } from './configSync.js';
-
 const save = () => fs.writeFileSync(configPath, JSON.stringify(configFile, null, 2));
 const shortOf = (v) => v.match(/^v(\d+\.\d+\.\d+)/)[1];
-
-/**
- * Directory `build` uses when no path is passed.
- * Foundry is detected from `foundry.toml` (its `src` setting, or `src`).
- * Otherwise `./contracts` is used when that folder exists (Hardhat).
- * A `src` folder is the last fallback. `./contracts` is still returned
- * when nothing matches, so the existing "no contracts" error stays.
- * @returns {string}
- */
-function defaultSourceDir() {
-  const foundryToml = path.resolve('foundry.toml');
-  if (fs.existsSync(foundryToml)) {
-    const text = fs.readFileSync(foundryToml, 'utf8');
-    const match = text.match(/^\s*src\s*=\s*['"]([^'"]+)['"]/m);
-    const srcRel = match?.[1] || 'src';
-    const srcAbs = path.resolve(srcRel);
-    if (fs.existsSync(srcAbs)) {
-      console.info(`📂 Compiling ${srcRel}`);
-      return srcAbs;
-    }
-  }
-
-  const contractsDir = path.resolve('contracts');
-  if (fs.existsSync(contractsDir)) {
-    console.info('📂 Compiling contracts');
-    return contractsDir;
-  }
-
-  const srcDir = path.resolve('src');
-  if (fs.existsSync(srcDir)) {
-    console.info('📂 Compiling src');
-    return srcDir;
-  }
-
-  return contractsDir;
-}
 
 export function setEvmVersion(name) {
   const c = configFile.compiler;
@@ -71,11 +32,11 @@ export function setEvmVersion(name) {
   if (name === 'default' || name === null) c.evmVersion = null;
   else {
     const canon = EVM_VERSIONS.find((v) => v.toLowerCase() === String(name).toLowerCase());
-    if (!canon) { console.error(`❌ Unknown EVM version. Use one of: ${EVM_VERSIONS.join(', ')}`); return; }
+    if (!canon) { console.error(`Unknown EVM version. Use one of: ${EVM_VERSIONS.join(', ')}`); return; }
     c.evmVersion = canon;
   }
   save();
-  console.log(`⚙️  evmVersion: ${c.evmVersion ?? 'default (per compiler)'}`);
+  console.log(`evmVersion: ${c.evmVersion ?? 'default (per compiler)'}`);
 }
 
 /**
@@ -95,7 +56,7 @@ export async function updateCompiler(version) {
       c.version = full;
       if (!c.versions.includes(full)) c.versions.push(full);
       save();
-      console.log(`✅ Default compiler: ${shortOf(full)}`);
+      console.log(`Default compiler: ${shortOf(full)}`);
   } catch (err) { console.error(err.message); }
 }
 
@@ -106,7 +67,7 @@ export async function addCompiler(...versions) {
       const full = await resolveVersion(v);
       await getSolc(full);
       if (!configFile.compiler.versions.includes(full)) configFile.compiler.versions.push(full);
-      console.log(`✅ Added solc ${shortOf(full)}`);
+      console.log(`Added solc ${shortOf(full)}`);
     } catch (err) { console.error(err.message); }
   }
   save();
@@ -141,11 +102,11 @@ export function currentCompiler() {
 
 /**
  * Configure compiler optimization options
- * @param {boolean} gasOptimizer - Enable or disable gas optimization.
- * @param {boolean} viaIR - Enable or disable IR-based code generation.
- * @param {number} [optimizerRuns=200] - Optimizer runs. Ignored by the compiler when the optimizer is off, but still stored.
- * @returns {null|undefined} `null` when a parameter is invalid (the error is logged).
- *   `undefined` when the options are written to memory and `config.json`.
+ * @param {boolean} gasOptimizer - Enable or disable gas optimization
+ * @param {boolean} viaIR - Enable or disable IR-based code generation
+ * @param {number} [optimizerRuns=200] - Number of times the optimizer should run
+ * @returns {Object|null} Updated compiler configuration or null on error
+ * @throws {Error} If parameters are invalid
  * @example
  * compilerOptions(true, false, 1000);
  */
@@ -153,13 +114,13 @@ export function compilerOptions(gasOptimizer, viaIR, optimizerRuns = 200) {
   try {
     // Validate input parameters
     if (typeof gasOptimizer !== 'boolean') {
-        throw new Error('❌ Gas optimizer parameter must be a boolean');
+        throw new Error('Gas optimizer parameter must be a boolean');
     }
     if (typeof viaIR !== 'boolean') {
-        throw new Error('❌ ViaIR parameter must be a boolean');
+        throw new Error('ViaIR parameter must be a boolean');
     }
     if (typeof optimizerRuns !== 'number' || optimizerRuns < 1) {
-        throw new Error('❌ Optimizer runs must be a positive number');
+        throw new Error('Optimizer runs must be a positive number');
     }
 
     // Update global configuration
@@ -174,7 +135,7 @@ export function compilerOptions(gasOptimizer, viaIR, optimizerRuns = 200) {
     fs.writeFileSync(configPath, JSON.stringify(configFile, null, 2));
 
     // Provide user feedback
-    console.log('✅ Compiler options updated:');
+    console.log('✓ Compiler options updated:');
     console.log(`  Gas Optimizer: ${compConfig.optimizer ? 'Enabled' : 'Disabled'}`);
     console.log(`  ViaIR: ${compConfig.viaIR ? 'Enabled' : 'Disabled'}`);
     if (compConfig.optimizer) {
@@ -188,11 +149,22 @@ export function compilerOptions(gasOptimizer, viaIR, optimizerRuns = 200) {
 }
 
 /**
+ * Get current compiler options
+ * @returns {Object} Copy of current compiler configuration
+ * @example
+ * const opts = getCompilerOptions();
+ */
+export function getCompilerOptions() {
+  return { ...configFile.compiler };
+}
+
+/**
  * Compile Solidity smart contract(s)
- * @param {string} [fullPath] - Path to a contract file or directory. Defaults to `./contracts`, or to Foundry's `src` when that layout is detected.
+ * @param {string} [fullPath] - Path to contract file or directory. Defaults to './contracts'
  * @param {Array<string>} [selectedContracts] - Array of specific contract names to compile
- * @param {string} [buildPath] - Output directory for compiled artifacts. Defaults to the configured compile path.
- * @returns {Promise<void>} Resolves with no value. Failures are logged, not rejected.
+ * @param {string} [buildPath] - Output directory for compiled artifacts. Defaults to './build'
+ * @returns {void}
+ * @throws {Error} If no contracts found or compilation fails
  * @example
  * compile(); // Compile all contracts in './contracts'
  * compile('./contracts/MyToken.sol'); // Compile specific file
@@ -208,7 +180,7 @@ export async function compile(fullPath, selectedContracts, buildPath){
 
     let fileExt;
     if(!fullPath) {
-      fullPath = defaultSourceDir();
+      fullPath = path.resolve('.', 'contracts');
     } else {
       fileExt = path.extname(fullPath);
     }
@@ -217,16 +189,16 @@ export async function compile(fullPath, selectedContracts, buildPath){
       const solFiles = collectSolFiles(fullPath);
       
       if(!solFiles.length){
-        throw '❌ There is no smart contract in the directory!';
+        throw 'There is no smart contract in the directory!';
       } else {
         for(let i = 0; i < solFiles.length; i++){
           await build(solFiles[i], selectedContracts, buildPath);
         }
-        console.log(`✅ Contracts compiled into ${path.resolve(buildPath)}`);
+        console.log(`Contracts compiled into ${path.resolve(buildPath)}`);
       }
     } else {
       await build(fullPath, selectedContracts, buildPath);
-      console.log(`✅ Contract compiled into ${path.resolve(buildPath)}`);
+      console.log(`Contract compiled into ${path.resolve(buildPath)}`);
     }
 
 ////////////////////
@@ -250,10 +222,10 @@ export async function compile(fullPath, selectedContracts, buildPath){
         if (Array.isArray(abi)) {
           aggregated[contractName] = abi;
         } else {
-          console.warn(`⚠️  ABI file ${file} is not an array, skipping from aggregation`);
+          console.warn(`ABI file ${file} is not an array, skipping from aggregation`);
         }
       } catch (error) {
-        console.warn(`⚠️  Failed to read ABI file ${file}: ${error.message}`);
+        console.warn(`Failed to read ABI file ${file}: ${error.message}`);
       }
     }
 
@@ -262,9 +234,9 @@ export async function compile(fullPath, selectedContracts, buildPath){
       JSON.stringify(aggregated, null, 2)
     );
 
-    console.log('📦 Aggregated ABI generated at', path.resolve(aggregatedAbiPath));
+    console.log('Aggregated ABI generated at', path.resolve(aggregatedAbiPath));
   } else {
-    console.warn('⚠️  No ABI directory found, aggregated ABI not generated.');
+    console.warn('No ABI directory found, aggregated ABI not generated.');
   }
 
   // Generate aggregated bytecode after compilation
@@ -274,7 +246,7 @@ export async function compile(fullPath, selectedContracts, buildPath){
   // Generate TypeScript types
   const typesOutputPath = path.join(buildPath, 'types');
   generateAllTypes(buildPath, typesOutputPath);
-  console.log(`📘 TypeScript types generated in ${path.resolve(typesOutputPath)}`);
+  console.log(`TypeScript types generated in ${path.resolve(typesOutputPath)}`);
   } catch(err){
       console.error(err);
   }
@@ -299,12 +271,12 @@ export function changeCompPath(newPath) {
  */
 export function flatten(fullPath, outFile) {
   if (!fullPath) {
-    throw new Error('❌ flatten(): fullPath to the root Solidity file is required.');
+    throw new Error('flatten(): fullPath to the root Solidity file is required.');
   }
 
   const entryPath = path.resolve(fullPath);
   if (!fs.existsSync(entryPath)) {
-    throw new Error(`❌ flatten(): entry file does not exist: ${entryPath}`);
+    throw new Error(`flatten(): entry file does not exist: ${entryPath}`);
   }
 
   const visited = new Set();
@@ -374,13 +346,16 @@ export function flatten(fullPath, outFile) {
     );
 
   fs.writeFileSync(defaultOut, flattened);
-  console.log('📄 Flattened contract written to', path.resolve(defaultOut));
+  console.log('Flattened contract written to', path.resolve(defaultOut));
 }
 
 /*============================= HELPER ==============================*/
 // --- FLATTENING UTILITIES ---
 
 function resolveImportPath(importPath, fromDir) {
+  // Solidity imports use '/'. Normalize so Windows-style paths resolve on WSL.
+  importPath = String(importPath).replace(/\\/g, '/');
+
   if (importPath.startsWith('./') || importPath.startsWith('../')) {
     return path.resolve(fromDir, importPath);
   }
@@ -394,7 +369,7 @@ function parseImports(content) {
     /import\s+(?:(?:["']([^"']+)["'])|(?:.*?\sfrom\s+["']([^"']+)["']))\s*;/g;
   let match;
   while ((match = importRegex.exec(content))) {
-    const importPath = match[1] || match[2];
+    const importPath = (match[1] || match[2]).replace(/\\/g, '/');
     if (importPath) imports.push(importPath);
   }
   return imports;
@@ -420,7 +395,7 @@ function generateAggregatedBytecodes(buildPath) {
 
   if (!fs.existsSync(bytecodeDir)) {
     console.warn(
-      '⚠️  No bytecode directory found, aggregated bytecode not generated.'
+      'No bytecode directory found, aggregated bytecode not generated.'
     );
     return null;
   }
@@ -445,7 +420,7 @@ function generateAggregatedBytecodes(buildPath) {
 
     if (typeof bytecode !== 'string') {
       throw new TypeError(
-        `❌ Invalid bytecode in ${filePath}: expected a JSON string`
+        `Invalid bytecode in ${filePath}: expected a JSON string`
       );
     }
 
@@ -461,7 +436,7 @@ function generateAggregatedBytecodes(buildPath) {
   );
 
   console.log(
-    '📦 Aggregated bytecode generated at',
+    'Aggregated bytecode generated at',
     path.resolve(aggregatedBytecodePath)
   );
 

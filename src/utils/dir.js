@@ -47,6 +47,20 @@ export function collectSolFiles(dirPath) {
 }
 
 /**
+ * Rewrite import strings so they use '/'.
+ * Solidity treats '\' as an escape, and solc resolves relative imports with
+ * POSIX rules, so a backslash path makes `../../utils/Context.sol` collapse.
+ * @param {string} content
+ * @returns {string}
+ */
+function normalizeSolImports(content) {
+  return String(content).replace(
+    /import\s+(?:["'][^"']+["']|.*?\sfrom\s+["'][^"']+["'])\s*;/g,
+    (stmt) => stmt.replace(/\\/g, '/')
+  );
+}
+
+/**
  * Resolve Solidity import paths for the compiler
  * @param {string} importPath - Import path from Solidity import statement
  * @param {string} basePath - Base directory of the importing file
@@ -57,12 +71,16 @@ export function collectSolFiles(dirPath) {
  */
 export function findImports(importPath, basePath) {
   try {
+    // Solidity imports use '/'. Editors on Windows sometimes emit '\'.
+    // Normalize so resolution works on Linux/WSL as well as Windows.
+    importPath = String(importPath).replace(/\\/g, '/');
+
     // Handle node_modules imports (e.g., @openzeppelin/contracts/...)
     if (importPath.startsWith('@')) {
       const nodeModulesPath = path.resolve(process.cwd(), 'node_modules', importPath);
       
       if (fs.existsSync(nodeModulesPath)) {
-        const content = fs.readFileSync(nodeModulesPath, 'utf8');
+        const content = normalizeSolImports(fs.readFileSync(nodeModulesPath, 'utf8'));
         return { contents: content };
       }
     }
@@ -71,7 +89,7 @@ export function findImports(importPath, basePath) {
     const resolvedPath = path.resolve(basePath, importPath);
     
     if (fs.existsSync(resolvedPath)) {
-      const content = fs.readFileSync(resolvedPath, 'utf8');
+      const content = normalizeSolImports(fs.readFileSync(resolvedPath, 'utf8'));
       return { contents: content };
     }
     
@@ -80,7 +98,7 @@ export function findImports(importPath, basePath) {
     const rootPath = path.resolve(contractsRoot, importPath);
     
     if (fs.existsSync(rootPath)) {
-      const content = fs.readFileSync(rootPath, 'utf8');
+      const content = normalizeSolImports(fs.readFileSync(rootPath, 'utf8'));
       return { contents: content };
     }
     

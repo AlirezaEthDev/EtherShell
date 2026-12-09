@@ -4,7 +4,6 @@
  * and artifact generation including ABIs, bytecode, and metadata.
  * @module builder
  */
-
 import { createRequire } from 'module';
 import { pipeline } from 'stream/promises';
 import { Readable } from 'stream';
@@ -12,14 +11,16 @@ import path from 'path';
 import fs from 'fs';
 import solc from 'solc';
 import { check, findImports } from './dir.js';
-import { getCompilerOptions } from '../services/configSync.js';
-import { extractLoadableVersion } from './compilerVersion.js';
-import { buildJSONPath, compilersDir } from './paths.js';
+import { getCompilerOptions } from '../services/build.js';
 import semver from 'semver';
 
-export { extractLoadableVersion, buildJSONPath, compilersDir };
+/**
+ * The path of build.json to store ABIs & bytecodes paths
+ */
+export const buildJSONPath = "./ethershell/build.json";
 
 const require = createRequire(import.meta.url);
+export const compilersDir = './ethershell/compilers';
 const BIN_URL = 'https://binaries.soliditylang.org/bin';
 const loaded = new Map(); // full version -> solc instance
 const LIST_FILE = () => path.resolve(compilersDir, 'list.json');
@@ -50,7 +51,7 @@ function compilerFile(version) {
 async function downloadCompiler(version, dest) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const res = await fetch(`${BIN_URL}/soljson-${version}.js`);
-  if (!res.ok) throw new Error(`❌ Download failed (${res.status}) for ${version}`);
+  if (!res.ok) throw new Error(`Download failed (${res.status}) for ${version}`);
 
   // Write to a temp file first so an interrupted download never leaves a corrupt cache file
   const tmp = `${dest}.part`;
@@ -70,7 +71,7 @@ export async function loadSolcVersion(version) {
   const file = compilerFile(version);
 
   if (!fs.existsSync(file)) {
-    console.info(`⬇️  Downloading compiler ${version} (first time only) ...`);
+    console.info(`Downloading compiler ${version} (first time only) ...`);
     await downloadCompiler(version, file);
   }
 
@@ -79,7 +80,7 @@ export async function loadSolcVersion(version) {
 
 async function fetchReleaseList() {
   const res = await fetch(`${BIN_URL}/list.json`);
-  if (!res.ok) throw new Error(`❌ Cannot fetch compiler list (${res.status})`);
+  if (!res.ok) throw new Error(`Cannot fetch compiler list (${res.status})`);
   const text = await res.text();
   fs.mkdirSync(compilersDir, { recursive: true });
   fs.writeFileSync(LIST_FILE(), text);
@@ -90,12 +91,12 @@ async function fetchReleaseList() {
 export async function resolveVersion(input) {
   if (/^v\d+\.\d+\.\d+\+commit\.[0-9a-f]+$/.test(input)) return input;
   const short = String(input).replace(/^v/, '');
-  if (!/^\d+\.\d+\.\d+$/.test(short)) throw new Error(`❌ Invalid compiler version: ${input}`);
+  if (!/^\d+\.\d+\.\d+$/.test(short)) throw new Error(`Invalid compiler version: ${input}`);
 
   let list = fs.existsSync(LIST_FILE()) ? JSON.parse(fs.readFileSync(LIST_FILE(), 'utf8')) : null;
   if (!list?.releases?.[short]) list = await fetchReleaseList();   // refresh only if unknown
   const file = list.releases[short];
-  if (!file) throw new Error(`❌ Unknown Solidity version: ${input}`);
+  if (!file) throw new Error(`Unknown Solidity version: ${input}`);
   return file.replace(/^soljson-/, '').replace(/\.js$/, '');
 }
 
@@ -113,7 +114,7 @@ function pragmaRanges(sources) {
     for (const m of content.matchAll(/^\s*pragma\s+solidity\s+([^;]+);/gm)) {
       const r = m[1].trim().replace(/(\d)(?=[<>=^~])/g, '$1 ');    // ">=0.6.0<0.9.0" -> ">=0.6.0 <0.9.0"
       if (semver.validRange(r)) ranges.push(r);
-      else console.warn(`⚠️  Ignoring unparsable pragma: ${m[1].trim()}`);
+      else console.warn(`Ignoring unparsable pragma: ${m[1].trim()}`);
     }
   }
   return ranges;
@@ -128,7 +129,7 @@ async function selectCompiler(fullPath, sources) {
     const full = await resolveVersion(opts.overrides[rel]);
     const short = full.match(/^v(\d+\.\d+\.\d+)/)[1];
     if (evm && !supportsEvm(short, evm))
-      throw new Error(`❌ ${rel}: override solc ${short} cannot target evmVersion "${evm}" (needs >= ${EVM_MIN_SOLC[evm]})`);
+      throw new Error(`${rel}: override solc ${short} cannot target evmVersion "${evm}" (needs >= ${EVM_MIN_SOLC[evm]})`);
     return { solc: await getSolc(full), short, rel };
   }
 
@@ -142,7 +143,7 @@ async function selectCompiler(fullPath, sources) {
     const why = byPragma.length
       ? `${byPragma.map((c) => c.short).join(', ')} match the pragma but cannot target evmVersion "${evm}" (needs solc >= ${EVM_MIN_SOLC[evm]}).`
       : `No configured compiler satisfies the pragmas (${ranges.join(' | ')}).`;
-    throw new Error(`❌ ${rel}: ${why} Configured: ${candidates.map((c) => c.short).join(', ')}. Add one with: compAdd <version>`);
+    throw new Error(`${rel}: ${why} Configured: ${candidates.map((c) => c.short).join(', ')}. Add one with: compAdd <version>`);
   }
   const chosen = ok.find((c) => c.full === opts.version) ?? ok.sort((a, b) => semver.rcompare(a.short, b.short))[0];
   return { solc: await getSolc(chosen.full), short: chosen.short, rel };
@@ -289,14 +290,35 @@ export async function build(fullPath, selectedContracts, buildPath) {
   );
 }
 
+/**
+ * Extract loadable version format from full version string
+ * @param {string} fullVersion - Full version string (e.g., "0.8.20+commit.a1b79de6.Emscripten.clang")
+ * @returns {string} Loadable version format (e.g., "v0.8.20+commit.a1b79de6")
+ * @example
+ * extractLoadableVersion("0.8.20+commit.a1b79de6.Emscripten.clang"); // "v0.8.20+commit.a1b79de6"
+ */
+export function extractLoadableVersion(fullVersion) {
+  // Match version number and commit hash from full version string
+  const match = fullVersion.match(/(\d+\.\d+\.\d+)\+commit\.([a-f0-9]+)/);
+  if (!match) {
+    throw new Error(`Unable to extract version from: ${fullVersion}`);
+  }
+  return `v${match[1]}+commit.${match[2]}`;
+}
+
 /*=========================== HELPER =============================*/
 
 /**
  * Resolve a filesystem path for an import.
  * - Relative imports: resolved from `fromDir`
  * - Package imports (starting with '@'): from project root `node_modules`
+ *
+ * Backslashes are normalized to '/' so Windows-style import strings resolve
+ * on Linux/WSL as well as on Windows.
  */
 function resolveImportPath(importPath, fromDir) {
+  importPath = String(importPath).replace(/\\/g, '/');
+
   if (importPath.startsWith('./') || importPath.startsWith('../')) {
     return path.resolve(fromDir, importPath);
   }
@@ -313,18 +335,25 @@ function resolveImportPath(importPath, fromDir) {
  * - If importPath starts with '@', it is anchored at node_modules, so the
  *   canonical name is exactly the import string (e.g. '@openzeppelin/...').
  * - Otherwise, it is resolved relative to the parent canonical name.
+ *
+ * Every name uses '/'. Solc resolves relative imports with POSIX rules, so a
+ * key that still contains '\' makes `../../utils/Context.sol` collapse to
+ * `utils/Context.sol` and the file is reported missing.
  */
 function computeCanonicalName(parentCanonical, importPath) {
+  const parent = String(parentCanonical || '').replace(/\\/g, '/');
+  const imp = String(importPath || '').replace(/\\/g, '/');
+
   // Always anchor @-imports at the package root
-  if (importPath.startsWith('@')) {
-    return importPath;
+  if (imp.startsWith('@')) {
+    return imp;
   }
 
-  const parentDir = path.posix.dirname(parentCanonical || '');
+  const parentDir = path.posix.dirname(parent);
   if (!parentDir || parentDir === '.') {
-    return path.posix.normalize(importPath);
+    return path.posix.normalize(imp);
   }
-  return path.posix.normalize(path.posix.join(parentDir, importPath));
+  return path.posix.normalize(path.posix.join(parentDir, imp));
 }
 
 /**
@@ -345,17 +374,18 @@ function collectSourcesForStandardJson(entryPath, logicalEntryName) {
    * @param {string} canonicalName - Logical name used as key in `sources`
    */
   function processFile(absPath, canonicalName) {
+    canonicalName = String(canonicalName || '').replace(/\\/g, '/');
     if (visited.has(absPath)) return;
     visited.add(absPath);
 
     if (!fs.existsSync(absPath)) {
       console.warn(
-        `⚠️  Cannot resolve import "${canonicalName}" at path "${absPath}"`
+        `Warning: cannot resolve import "${canonicalName}" at path "${absPath}"`
       );
       return;
     }
 
-    const content = fs.readFileSync(absPath, 'utf8');
+    const content = normalizeSolImports(fs.readFileSync(absPath, 'utf8'));
     sources[canonicalName] = { content };
 
     const importRegex =
@@ -363,7 +393,7 @@ function collectSourcesForStandardJson(entryPath, logicalEntryName) {
 
     let match;
     while ((match = importRegex.exec(content))) {
-      const importPath = match[1] || match[2];
+      const importPath = (match[1] || match[2]).replace(/\\/g, '/');
       if (!importPath) continue;
 
       const resolved = resolveImportPath(importPath, path.dirname(absPath));
@@ -375,8 +405,23 @@ function collectSourcesForStandardJson(entryPath, logicalEntryName) {
   }
 
   const entryCanonicalName = path.posix.normalize(
-    logicalEntryName || path.basename(entryPath)
+    String(logicalEntryName || path.basename(entryPath)).replace(/\\/g, '/')
   );
   processFile(entryPath, entryCanonicalName);
   return sources;
+}
+
+/**
+ * Rewrite import strings so they use '/'.
+ * Solidity treats '\' as an escape in string literals, so a Windows-style
+ * import is a ParserError on every platform. Normalization also lets the
+ * resolver find the file on Linux/WSL, where '\' is not a separator.
+ * @param {string} content
+ * @returns {string}
+ */
+function normalizeSolImports(content) {
+  return content.replace(
+    /import\s+(?:["'][^"']+["']|.*?\sfrom\s+["'][^"']+["'])\s*;/g,
+    (stmt) => stmt.replace(/\\/g, '/')
+  );
 }

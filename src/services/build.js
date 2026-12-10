@@ -200,11 +200,11 @@ export async function compile(fullPath, selectedContracts, buildPath){
         for(let i = 0; i < solFiles.length; i++){
           await build(solFiles[i], selectedContracts, buildPath);
         }
-        console.log(`\u{2714} Contracts compiled into ${path.resolve(buildPath)}`);
+        console.log(`\u{2714}  Contracts compiled into ${path.resolve(buildPath)}`);
       }
     } else {
       await build(fullPath, selectedContracts, buildPath);
-      console.log(`\u{2714} Contract compiled into ${path.resolve(buildPath)}`);
+      console.log(`\u{2714}  Contract compiled into ${path.resolve(buildPath)}`);
     }
 
 ////////////////////

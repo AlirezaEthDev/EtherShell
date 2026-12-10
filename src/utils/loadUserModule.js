@@ -1,19 +1,19 @@
 /**
  * @fileoverview Load a user command module from anywhere on disk.
- * @description JavaScript is imported directly. TypeScript is imported
- * natively when the running Node can strip types, and otherwise compiled
- * with `typescript` into a cache folder next to the source so local
- * imports and that folder's `node_modules` still resolve.
+ * @description JavaScript is imported directly. TypeScript is compiled
+ * into `<dir>/.ethershell-cache/` so local imports still resolve from the
+ * original source file, not from the cache folder. Imported TypeScript
+ * files are compiled the same way.
  *
  * Bare imports (for example `ethers`) that cannot be resolved from the
  * user module's own folder are rewritten to the copy EtherShell already
- * depends on. Relative imports are rewritten to absolute file URLs so the
- * rewritten module can live in a cache folder without breaking them.
+ * depends on. Relative imports are rewritten to absolute file URLs.
  * @module loadUserModule
  */
 
 import fs from 'fs';
 import path from 'path';
+import { createRequire } from 'module';
 import { pathToFileURL } from 'url';
 
 const JS_EXT = new Set(['.js', '.mjs', '.cjs']);
@@ -28,6 +28,12 @@ const TS_EXT = new Set(['.ts', '.mts', '.cts', '.tsx']);
  */
 const PROVIDED_PACKAGES = new Set(['ethers', 'semver', 'solc', 'typescript']);
 
+/** @type {import('typescript')|null} */
+let typescriptMod = null;
+
+/** @type {Set<string>} Files currently being compiled, to break import cycles. */
+const compiling = new Set();
+
 /**
  * Import a user module and return its command function.
  * Accepts a default export, or a function named `command` or `run`
@@ -40,7 +46,7 @@ const PROVIDED_PACKAGES = new Set(['ethers', 'semver', 'solc', 'typescript']);
 export async function loadUserModule(modulePath) {
   const abs = path.resolve(modulePath);
   if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
-    throw new Error(`❌ Module not found: ${abs}`);
+    throw new Error(`🚨 Module not found: ${abs}`);
   }
 
   const ext = path.extname(abs).toLowerCase();
@@ -53,7 +59,7 @@ export async function loadUserModule(modulePath) {
     imported = await importTypeScript(abs);
   } else {
     throw new Error(
-      `❌ Unsupported module type "${ext}". Use .js, .mjs, .cjs, .ts, .mts, .cts, or .tsx.`
+      `🚨 Unsupported module type "${ext}". Use .js, .mjs, .cjs, .ts, .mts, .cts, or .tsx.`
     );
   }
 
@@ -81,7 +87,7 @@ function assertJsModuleKind(abs) {
     ? `${pkg.file} does not set "type": "module"`
     : 'no package.json on the way up sets "type": "module"';
   throw new Error(
-    `❌ Cannot load ${abs}. This file uses import/export, but ${where}. Add "type": "module" to that package.json, or rename the file to .mjs.`
+    `🚨 Cannot load ${abs}. This file uses import/export, but ${where}. Add "type": "module" to that package.json, or rename the file to .mjs.`
   );
 }
 
@@ -134,10 +140,10 @@ function friendlyLoadError(err, abs) {
     || /type.: .module.|Failed to load the ES module|Unexpected token/i.test(raw)
   ) {
     return new Error(
-      `❌ Cannot load ${abs} as an ES module. Set "type": "module" in the nearest package.json, or rename the file to .mjs.`
+      `🚨 Cannot load ${abs} as an ES module. Set "type": "module" in the nearest package.json, or rename the file to .mjs.`
     );
   }
-  return new Error(`❌ Could not load ${abs}: ${raw}`);
+  return new Error(`🚨 Could not load ${abs}: ${raw}`);
 }
 
 /**
@@ -173,15 +179,19 @@ async function importFile(abs) {
  */
 async function importRewritten(abs, originalError) {
   const source = fs.readFileSync(abs, 'utf8');
-  const rewritten = await rewriteImports(source, path.dirname(abs));
+  const fromDir = sourceDirOf(abs);
+  const rewritten = await rewriteImports(source, fromDir);
 
   if (rewritten === source) {
     throw friendlyLoadError(originalError, abs);
   }
 
-  const outDir = path.join(path.dirname(abs), '.ethershell-cache');
-  fs.mkdirSync(outDir, { recursive: true });
-  const outFile = path.join(outDir, `${path.basename(abs, path.extname(abs))}.mjs`);
+  const outFile = path.join(
+    path.dirname(abs),
+    '.ethershell-cache',
+    `${path.basename(abs, path.extname(abs))}.mjs`
+  );
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, rewritten);
 
   const href = pathToFileURL(outFile).href;
@@ -189,11 +199,21 @@ async function importRewritten(abs, originalError) {
   try {
     return await import(`${href}?v=${version}`);
   } catch (err) {
-    throw new Error(
-      `❌ Could not load ${abs} after rewriting imports.\n${err.message}\n` +
-      `Tip: for TypeScript, make sure the file compiles and that relative imports point to files Node can load (.js/.mjs).`
-    );
+    const detail = String(err?.message || err).split('\n')[0].slice(0, 240);
+    throw new Error(`🚨 Could not load ${abs} after rewriting imports: ${detail}`);
   }
+}
+
+/**
+ * Directory whose relative imports a file was written against.
+ * A file that already lives in `.ethershell-cache` was emitted for the
+ * directory above that cache.
+ * @param {string} abs
+ * @returns {string}
+ */
+function sourceDirOf(abs) {
+  const dir = path.dirname(abs);
+  return path.basename(dir) === '.ethershell-cache' ? path.dirname(dir) : dir;
 }
 
 /**
@@ -212,13 +232,14 @@ async function rewriteImports(source, sourceDir) {
   const replacements = new Map();
 
   for (const spec of specifiers) {
-    if (spec.startsWith('.') || spec.startsWith('/') || spec.startsWith('file:')) {
-      const abs = spec.startsWith('file:')
-        ? spec
-        : pathToFileURL(path.resolve(sourceDir, spec)).href;
-      replacements.set(spec, abs);
+    if (spec.startsWith('.') || spec.startsWith('/')) {
+      const resolved = resolveLocalModule(sourceDir, spec);
+      const target = resolved || path.resolve(sourceDir, spec);
+      replacements.set(spec, pathToFileURL(target).href);
       continue;
     }
+
+    if (spec.startsWith('file:') || spec.startsWith('node:')) continue;
 
     const root = packageRoot(spec);
     if (!PROVIDED_PACKAGES.has(root)) continue;
@@ -232,14 +253,7 @@ async function rewriteImports(source, sourceDir) {
   }
 
   if (replacements.size === 0) return source;
-
-  return source.replace(
-    /(from\s+|import\s*\(\s*)(['"])([^'"]+)\2/g,
-    (match, prefix, quote, spec) => {
-      const next = replacements.get(spec);
-      return next ? `${prefix}${quote}${next}${quote}` : match;
-    }
-  );
+  return applySpecifierReplacements(source, replacements);
 }
 
 /**
@@ -249,7 +263,7 @@ async function rewriteImports(source, sourceDir) {
  */
 function collectSpecifiers(source) {
   const found = new Set();
-  const re = /(?:from\s+|import\s*\(\s*)(['"])([^'"]+)\1/g;
+  const re = /(?:\bfrom\s+|import\s*\(\s*|import\s+)(['"])([^'"]+)\1/g;
   let m;
   while ((m = re.exec(source)) !== null) {
     found.add(m[2]);
@@ -271,59 +285,67 @@ function packageRoot(spec) {
 }
 
 /**
- * Load a TypeScript file.
- * Native type-stripping keeps resolution next to the source. Older Node
- * versions get a transpile into `<dir>/.ethershell-cache/`.
+ * Load a TypeScript file by compiling it, and every TypeScript file it
+ * imports, from the original source directory.
  * @param {string} abs
  * @returns {Promise<Object>}
  */
 async function importTypeScript(abs) {
-  // Prefer native type-stripping when it works.
-  // Any failure (missing package, unsupported extension, syntax after rewrite, etc.)
-  // falls back to a full transpile so the rewrite logic always sees clean JavaScript.
+  const compiled = await compileTypeScriptModule(abs);
+  const href = pathToFileURL(compiled).href;
+  const version = fs.statSync(compiled).mtimeMs;
   try {
-    return await importFile(abs);
+    return await import(`${href}?v=${version}`);
   } catch (err) {
-    if (isTypeScriptUnsupported(err) || err?.code === 'ERR_MODULE_NOT_FOUND' || /Could not load .* after rewriting/i.test(err?.message || '')) {
-      // fall through to compile
-    } else {
-      throw err;
-    }
+    throw friendlyLoadError(err, abs);
   }
-
-  const compiled = await compileTypeScript(abs);
-  return importFile(compiled);
 }
 
 /**
- * True when Node rejected the file because it cannot load TypeScript.
- * @param {Error} err
- * @returns {boolean}
- */
-function isTypeScriptUnsupported(err) {
-  return err?.code === 'ERR_UNKNOWN_FILE_EXTENSION'
-    || err?.code === 'ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING'
-    || /unknown file extension|experimental-strip-types|typescript/i.test(err?.message ?? '');
-}
-
-/**
- * Transpile one TypeScript file to ESM JavaScript beside the source.
+ * Transpile one TypeScript file and rewrite its imports.
  * @param {string} abs
  * @returns {Promise<string>} Absolute path of the emitted file.
  */
-async function compileTypeScript(abs) {
-  let ts;
-  try {
-    ts = (await import('typescript')).default ?? await import('typescript');
-  } catch {
-    throw new Error(
-      '❌ This Node version cannot import TypeScript directly, and the `typescript` package is not installed. Install it next to EtherShell, or compile the module to JavaScript.'
-    );
-  }
+async function compileTypeScriptModule(abs) {
+  const outFile = cachePathFor(abs);
+  if (compiling.has(abs)) return outFile;
 
+  compiling.add(abs);
+  try {
+    const js = await transpileToJavaScript(abs);
+    const rewritten = await rewriteCompiledImports(js, abs);
+    fs.mkdirSync(path.dirname(outFile), { recursive: true });
+    fs.writeFileSync(outFile, rewritten);
+    return outFile;
+  } finally {
+    compiling.delete(abs);
+  }
+}
+
+/**
+ * Cache file for a source file: `<dir>/.ethershell-cache/<name>.mjs`.
+ * @param {string} abs
+ * @returns {string}
+ */
+function cachePathFor(abs) {
+  return path.join(
+    path.dirname(abs),
+    '.ethershell-cache',
+    `${path.basename(abs, path.extname(abs))}.mjs`
+  );
+}
+
+/**
+ * Transpile one TypeScript file to ESM JavaScript text.
+ * @param {string} abs
+ * @returns {Promise<string>}
+ */
+async function transpileToJavaScript(abs) {
+  const ts = await getTypeScript(abs);
   const source = fs.readFileSync(abs, 'utf8');
-  const js = ts.transpileModule(source, {
+  const result = ts.transpileModule(source, {
     fileName: abs,
+    reportDiagnostics: true,
     compilerOptions: {
       module: ts.ModuleKind.ESNext,
       target: ts.ScriptTarget.ES2022,
@@ -332,13 +354,164 @@ async function compileTypeScript(abs) {
       jsx: ts.JsxEmit.Preserve,
       sourceMap: false,
     },
-  }).outputText;
+  });
 
-  const outDir = path.join(path.dirname(abs), '.ethershell-cache');
-  fs.mkdirSync(outDir, { recursive: true });
-  const outFile = path.join(outDir, `${path.basename(abs, path.extname(abs))}.mjs`);
-  fs.writeFileSync(outFile, js);
-  return outFile;
+  const errors = (result.diagnostics || []).filter(
+    (d) => d.category === ts.DiagnosticCategory.Error
+  );
+  if (errors.length > 0) {
+    const text = errors.slice(0, 4).map((d) => {
+      const msg = ts.flattenDiagnosticMessageText(d.messageText, '\n');
+      const at = d.file && typeof d.start === 'number'
+        ? d.file.getLineAndCharacterOfPosition(d.start)
+        : null;
+      return at ? `line ${at.line + 1}: ${msg}` : msg;
+    }).join('\n');
+    throw new Error(`🚨 TypeScript error in ${abs}:\n${text}`);
+  }
+
+  return result.outputText;
+}
+
+/**
+ * Load `typescript` from EtherShell, or from the user project if needed.
+ * @param {string} fromFile
+ * @returns {Promise<import('typescript')>}
+ */
+async function getTypeScript(fromFile) {
+  if (typescriptMod) return typescriptMod;
+
+  try {
+    const mod = await import('typescript');
+    typescriptMod = mod.default ?? mod;
+    return typescriptMod;
+  } catch {
+    // Try the project that owns the user file.
+  }
+
+  try {
+    const href = await import.meta.resolve('typescript', pathToFileURL(fromFile).href);
+    const mod = await import(href);
+    typescriptMod = mod.default ?? mod;
+    return typescriptMod;
+  } catch {
+    throw new Error(
+      '🚨 The `typescript` package is not installed. Install it next to EtherShell, or compile the module to JavaScript.'
+    );
+  }
+}
+
+/**
+ * Rewrite imports in already-transpiled JavaScript.
+ * Relative specifiers are resolved from the original source file and, when
+ * they point at TypeScript, compiled first. Bare specifiers are resolved
+ * from that same file, then from EtherShell's own packages.
+ * @param {string} source
+ * @param {string} fromFile
+ * @returns {Promise<string>}
+ */
+async function rewriteCompiledImports(source, fromFile) {
+  const fromDir = path.dirname(fromFile);
+  const specifiers = collectSpecifiers(source);
+  if (specifiers.length === 0) return source;
+
+  const replacements = new Map();
+
+  for (const spec of specifiers) {
+    if (spec.startsWith('.') || spec.startsWith('/')) {
+      const resolved = resolveLocalModule(fromDir, spec);
+      if (!resolved) {
+        throw new Error(
+          `🚨 Cannot resolve "${spec}" from ${fromFile}. Check that the file exists (extensionless imports try .ts and .js).`
+        );
+      }
+      const ext = path.extname(resolved).toLowerCase();
+      const target = TS_EXT.has(ext)
+        ? await compileTypeScriptModule(resolved)
+        : resolved;
+      replacements.set(spec, pathToFileURL(target).href);
+      continue;
+    }
+
+    if (spec.startsWith('file:') || spec.startsWith('node:')) continue;
+
+    const resolvedBare = await resolveBare(spec, fromFile);
+    if (resolvedBare) replacements.set(spec, resolvedBare);
+  }
+
+  if (replacements.size === 0) return source;
+  return applySpecifierReplacements(source, replacements);
+}
+
+/**
+ * Resolve a bare specifier from the user file, then from EtherShell.
+ * `import.meta.resolve` always starts from this file, so the user project
+ * is checked with `createRequire` first.
+ * @param {string} spec
+ * @param {string} fromFile
+ * @returns {Promise<string|null>}
+ */
+async function resolveBare(spec, fromFile) {
+  try {
+    const resolved = createRequire(fromFile).resolve(spec);
+    return pathToFileURL(resolved).href;
+  } catch {
+    if (!PROVIDED_PACKAGES.has(packageRoot(spec))) return null;
+    try {
+      return await import.meta.resolve(spec);
+    } catch {
+      return null;
+    }
+  }
+}
+
+/**
+ * Turn a relative specifier into a real file next to `fromDir`.
+ * Extensionless specifiers try `.ts`, `.js`, and `index.*`.
+ * A `.js` specifier whose file is missing also tries the `.ts` source.
+ * @param {string} fromDir
+ * @param {string} spec
+ * @returns {string|null}
+ */
+function resolveLocalModule(fromDir, spec) {
+  const base = path.resolve(fromDir, spec);
+  const ext = path.extname(base).toLowerCase();
+  /** @type {string[]} */
+  const candidates = [];
+
+  if (ext === '.js' || ext === '.mjs' || ext === '.cjs') {
+    const tsExt = ext === '.mjs' ? '.mts' : ext === '.cjs' ? '.cts' : '.ts';
+    candidates.push(base, base.slice(0, -ext.length) + tsExt, base.slice(0, -ext.length) + '.tsx');
+  } else if (TS_EXT.has(ext) || ext === '.json') {
+    candidates.push(base);
+  } else {
+    for (const e of ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs', '.json']) {
+      candidates.push(base + e);
+    }
+    for (const e of ['.ts', '.tsx', '.js', '.mjs', '.cjs']) {
+      candidates.push(path.join(base, `index${e}`));
+    }
+  }
+
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+  }
+  return null;
+}
+
+/**
+ * @param {string} source
+ * @param {Map<string, string>} replacements
+ * @returns {string}
+ */
+function applySpecifierReplacements(source, replacements) {
+  return source.replace(
+    /(from\s+|import\s*\(\s*|import\s+)(['"])([^'"]+)\2/g,
+    (match, prefix, quote, spec) => {
+      const next = replacements.get(spec);
+      return next ? `${prefix}${quote}${next}${quote}` : match;
+    }
+  );
 }
 
 /**
@@ -354,7 +527,7 @@ function pickFunction(mod, abs) {
 
   if (!fn) {
     throw new Error(
-      `❌ ${abs} must export a function (default export, or a function named "command" or "run").`
+      `🚨 ${abs} must export a function (default export, or a function named "command" or "run").`
     );
   }
   return fn;

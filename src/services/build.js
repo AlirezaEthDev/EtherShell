@@ -160,7 +160,9 @@ export function getCompilerOptions() {
 
 /**
  * Compile Solidity smart contract(s)
- * @param {string} [fullPath] - Path to contract file or directory. Defaults to './contracts'
+ * @param {string} [fullPath] - Path to a contract file or directory.
+ *   With no path, a Foundry project (foundry.toml) compiles `./src`
+ *   and every other project compiles `./contracts`.
  * @param {Array<string>} [selectedContracts] - Array of specific contract names to compile
  * @param {string} [buildPath] - Output directory for compiled artifacts. Defaults to './build'
  * @returns {void}
@@ -180,7 +182,11 @@ export async function compile(fullPath, selectedContracts, buildPath){
 
     let fileExt;
     if(!fullPath) {
-      fullPath = path.resolve('.', 'contracts');
+      // Foundry keeps sources in src/. Hardhat and everything else use contracts/.
+      const foundry = fs.existsSync(path.resolve('.', 'foundry.toml'));
+      const sourceDir = foundry ? 'src' : 'contracts';
+      console.info(`📂 Compiling ${sourceDir}`);
+      fullPath = path.resolve('.', sourceDir);
     } else {
       fileExt = path.extname(fullPath);
     }

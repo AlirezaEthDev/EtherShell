@@ -6,7 +6,7 @@
 <h1 align="center">Interactive Solidity Smart Contract Console</h1>
 <h3 align="center">⚠️ WARNING: This package is in ALPHA testing, NOT production ready ⚠️</h3>
 
-An interactive Node.js console for Solidity smart contract development. Write, compile, deploy, and manage smart contracts directly from the shell with an intuitive, Solidity-focused developer experience.
+Interactive Node.js console for Solidity smart contract development. Write, compile, deploy, and manage smart contracts directly from the shell with an intuitive, Solidity-focused developer experience.
 
 **Perfect for:**
 - Smart contract developers who want a fast, interactive workflow

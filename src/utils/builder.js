@@ -71,7 +71,7 @@ export async function loadSolcVersion(version) {
   const file = compilerFile(version);
 
   if (!fs.existsSync(file)) {
-    console.info(`Downloading compiler ${version} (first time only) ...`);
+    console.info(`⬇️  Downloading compiler ${version} (first time only) ...`);
     await downloadCompiler(version, file);
   }
 
@@ -114,7 +114,7 @@ function pragmaRanges(sources) {
     for (const m of content.matchAll(/^\s*pragma\s+solidity\s+([^;]+);/gm)) {
       const r = m[1].trim().replace(/(\d)(?=[<>=^~])/g, '$1 ');    // ">=0.6.0<0.9.0" -> ">=0.6.0 <0.9.0"
       if (semver.validRange(r)) ranges.push(r);
-      else console.warn(`Ignoring unparsable pragma: ${m[1].trim()}`);
+      else console.warn(`⚠️  Ignoring unparsable pragma: ${m[1].trim()}`);
     }
   }
   return ranges;
@@ -380,7 +380,7 @@ function collectSourcesForStandardJson(entryPath, logicalEntryName) {
 
     if (!fs.existsSync(absPath)) {
       console.warn(
-        `Warning: cannot resolve import "${canonicalName}" at path "${absPath}"`
+        `⚠️  Cannot resolve import "${canonicalName}" at path "${absPath}"`
       );
       return;
     }

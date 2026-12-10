@@ -32,11 +32,11 @@ export function setEvmVersion(name) {
   if (name === 'default' || name === null) c.evmVersion = null;
   else {
     const canon = EVM_VERSIONS.find((v) => v.toLowerCase() === String(name).toLowerCase());
-    if (!canon) { console.error(`Unknown EVM version. Use one of: ${EVM_VERSIONS.join(', ')}`); return; }
+    if (!canon) { console.error(`❌ Unknown EVM version. Use one of: ${EVM_VERSIONS.join(', ')}`); return; }
     c.evmVersion = canon;
   }
   save();
-  console.log(`evmVersion: ${c.evmVersion ?? 'default (per compiler)'}`);
+  console.log(`⚙️  evmVersion: ${c.evmVersion ?? 'default (per compiler)'}`);
 }
 
 /**
@@ -56,8 +56,8 @@ export async function updateCompiler(version) {
       c.version = full;
       if (!c.versions.includes(full)) c.versions.push(full);
       save();
-      console.log(`Default compiler: ${shortOf(full)}`);
-  } catch (err) { console.error(err.message); }
+      console.log(`✅ Default compiler: ${shortOf(full)}`);
+  } catch (err) { console.error(`❌ ${err.message}`); }
 }
 
 /** Add one or more compilers to the pool and download them now */
@@ -67,8 +67,8 @@ export async function addCompiler(...versions) {
       const full = await resolveVersion(v);
       await getSolc(full);
       if (!configFile.compiler.versions.includes(full)) configFile.compiler.versions.push(full);
-      console.log(`Added solc ${shortOf(full)}`);
-    } catch (err) { console.error(err.message); }
+      console.log(`✅ Added solc ${shortOf(full)}`);
+    } catch (err) { console.error(`❌ ${err.message}`); }
   }
   save();
 }
@@ -135,15 +135,15 @@ export function compilerOptions(gasOptimizer, viaIR, optimizerRuns = 200) {
     fs.writeFileSync(configPath, JSON.stringify(configFile, null, 2));
 
     // Provide user feedback
-    console.log('✓ Compiler options updated:');
-    console.log(`  Gas Optimizer: ${compConfig.optimizer ? 'Enabled' : 'Disabled'}`);
-    console.log(`  ViaIR: ${compConfig.viaIR ? 'Enabled' : 'Disabled'}`);
+    console.log('✅ Compiler options updated:');
+    console.log(`  ⛽ Gas Optimizer: ${compConfig.optimizer ? 'Enabled' : 'Disabled'}`);
+    console.log(`  🔀 ViaIR: ${compConfig.viaIR ? 'Enabled' : 'Disabled'}`);
     if (compConfig.optimizer) {
-        console.log(`  Optimizer Runs: ${compConfig.optimizerRuns}`);
+        console.log(`  🔁 Optimizer Runs: ${compConfig.optimizerRuns}`);
     }
 
   } catch (error) {
-      console.error('Error setting compiler options:', error.message);
+      console.error(`❌ Error setting compiler options: ${error.message}`);
       return null;
   }
 }
@@ -200,11 +200,11 @@ export async function compile(fullPath, selectedContracts, buildPath){
         for(let i = 0; i < solFiles.length; i++){
           await build(solFiles[i], selectedContracts, buildPath);
         }
-        console.log(`Contracts compiled into ${path.resolve(buildPath)}`);
+        console.log(`✅ Contracts compiled into ${path.resolve(buildPath)}`);
       }
     } else {
       await build(fullPath, selectedContracts, buildPath);
-      console.log(`Contract compiled into ${path.resolve(buildPath)}`);
+      console.log(`✅ Contract compiled into ${path.resolve(buildPath)}`);
     }
 
 ////////////////////
@@ -228,10 +228,10 @@ export async function compile(fullPath, selectedContracts, buildPath){
         if (Array.isArray(abi)) {
           aggregated[contractName] = abi;
         } else {
-          console.warn(`ABI file ${file} is not an array, skipping from aggregation`);
+          console.warn(`⚠️  ABI file ${file} is not an array, skipping from aggregation`);
         }
       } catch (error) {
-        console.warn(`Failed to read ABI file ${file}: ${error.message}`);
+        console.warn(`⚠️  Failed to read ABI file ${file}: ${error.message}`);
       }
     }
 
@@ -240,9 +240,9 @@ export async function compile(fullPath, selectedContracts, buildPath){
       JSON.stringify(aggregated, null, 2)
     );
 
-    console.log('Aggregated ABI generated at', path.resolve(aggregatedAbiPath));
+    console.log(`📦 Aggregated ABI generated at ${path.resolve(aggregatedAbiPath)}`);
   } else {
-    console.warn('No ABI directory found, aggregated ABI not generated.');
+    console.warn('⚠️  No ABI directory found, aggregated ABI not generated.');
   }
 
   // Generate aggregated bytecode after compilation
@@ -252,9 +252,9 @@ export async function compile(fullPath, selectedContracts, buildPath){
   // Generate TypeScript types
   const typesOutputPath = path.join(buildPath, 'types');
   generateAllTypes(buildPath, typesOutputPath);
-  console.log(`TypeScript types generated in ${path.resolve(typesOutputPath)}`);
+  console.log(`📘 TypeScript types generated in ${path.resolve(typesOutputPath)}`);
   } catch(err){
-      console.error(err);
+      console.error(`❌ ${err.message || err}`);
   }
 }
 
@@ -352,7 +352,7 @@ export function flatten(fullPath, outFile) {
     );
 
   fs.writeFileSync(defaultOut, flattened);
-  console.log('Flattened contract written to', path.resolve(defaultOut));
+  console.log(`📄 Flattened contract written to ${path.resolve(defaultOut)}`);
 }
 
 /*============================= HELPER ==============================*/
@@ -401,7 +401,7 @@ function generateAggregatedBytecodes(buildPath) {
 
   if (!fs.existsSync(bytecodeDir)) {
     console.warn(
-      'No bytecode directory found, aggregated bytecode not generated.'
+      '⚠️  No bytecode directory found, aggregated bytecode not generated.'
     );
     return null;
   }
@@ -442,8 +442,7 @@ function generateAggregatedBytecodes(buildPath) {
   );
 
   console.log(
-    'Aggregated bytecode generated at',
-    path.resolve(aggregatedBytecodePath)
+    `📦 Aggregated bytecode generated at ${path.resolve(aggregatedBytecodePath)}`
   );
 
   return aggregatedBytecodePath;

@@ -72,7 +72,7 @@ export function createContractProxy(contract, provider, allAccounts) {
         // Warn if user tries to pass 'data'
         if (lastArg && typeof lastArg === 'object' && lastArg.data) {
           console.warn(
-            "⚠️  The 'data' option is ignored. " +
+            "\u{2622}  The 'data' option is ignored. " +
             "Function calldata is automatically encoded by ethers.js. " +
             "Use .connect() to change the signer if needed."
           );
@@ -91,13 +91,13 @@ export function createContractProxy(contract, provider, allAccounts) {
 
           if (!account) {
             throw new Error(
-              `❌ Account ${options.from} not found in registered accounts`
+              `\u{1F6A8} Account ${options.from} not found in registered accounts`
             );
           }
 
           if (!account.privateKey) {
             throw new Error(
-              `❌ Account ${options.from} is a node-managed account and cannot be used with {from}`
+              `\u{1F6A8} Account ${options.from} is a node-managed account and cannot be used with {from}`
             );
           }
 

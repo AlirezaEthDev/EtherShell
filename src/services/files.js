@@ -23,7 +23,7 @@ export function deleteDirectory(dirPath){
     }
     // Check if the directory exists
     if(!fs.existsSync(dirPath)){
-      console.info('⚠️  Path is not a directory. Do not use a relative path!');
+      console.info('\u{2622}  Path is not a directory. Do not use a relative path!');
       return;    
     }
 
@@ -33,7 +33,7 @@ export function deleteDirectory(dirPath){
     console.info('🗑️  Directory deleted successfully');
   } catch (err) {
     if (err.code === 'ENOENT') {
-      console.info('⚠️  Directory does not exist');
+      console.info('\u{2622}  Directory does not exist');
     } else {
       console.error('❌ Error deleting directory:', err);
     }

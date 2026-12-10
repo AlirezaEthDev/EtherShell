@@ -108,7 +108,7 @@ export function help() {
     section('Your commands', [
         ['addCmd <name> <path> <description>', 'Add a JS or TS command for every project'],
         ['cmds', 'List your commands'],
-        ['removeCmd <name>', 'Remove a command you added'],
+        ['removeCmd [name]', 'Remove one command, or all of them when no name is given. Alias: rmCmd'],
     ]);
 
     section('Shell', [

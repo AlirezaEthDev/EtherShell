@@ -27,7 +27,7 @@ const BUILTIN_COMMANDS = new Set([
   'deploy', 'addContract', 'contracts', 'restoreContract', 'rsContract', 'removeContract', 'rmContract',
   'where', 'cd', 'ls', 'pushd', 'popd', 'exit',
   'help', 'about',
-  'addCmd', 'cmds', 'removeCmd',
+  'addCmd', 'cmds', 'removeCmd', 'rmCmd',
 ]);
 
 /**
@@ -46,7 +46,7 @@ function readRegistry() {
   if (!fs.existsSync(file)) return [];
   const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (!Array.isArray(parsed)) {
-    throw new Error(`❌ ${file} is not a command list.`);
+    throw new Error(`\u{1F6A8} ${file} is not a command list.`);
   }
   return parsed;
 }
@@ -69,14 +69,14 @@ function writeRegistry(records) {
 function assertFreeName(name) {
   if (typeof name !== 'string' || !/^[A-Za-z_$][\w$]*$/.test(name)) {
     throw new Error(
-      `❌ Command name "${name}" is not valid. Use a JavaScript identifier such as gasNow.`
+      `\u{1F6A8} Command name "${name}" is not valid. Use a JavaScript identifier such as gasNow.`
     );
   }
   if (BUILTIN_COMMANDS.has(name) || (r?.context && r.context[name] !== undefined)) {
-    throw new Error(`❌ Command "${name}" already exists in EtherShell. Choose another name.`);
+    throw new Error(`\u{1F6A8} Command "${name}" already exists in EtherShell. Choose another name.`);
   }
   if (readRegistry().some((record) => record.name === name)) {
-    throw new Error(`❌ Command "${name}" is already defined. Remove it with removeCmd ${name} first.`);
+    throw new Error(`\u{1F6A8} Command "${name}" is already defined. Remove it with removeCmd ${name} first.`);
   }
 }
 
@@ -105,24 +105,31 @@ function bind(record, fn) {
  */
 export async function addCmd(name, modulePath, ...descriptionParts) {
   if (!modulePath) {
-    throw new Error('❌ Usage: addCmd <name> <modulePath> <description>');
+    throw new Error('\u{1F6A8} Usage: addCmd <name> <modulePath> <description>');
   }
   const description = descriptionParts.map(String).join(' ').trim();
   if (!description) {
-    throw new Error('❌ Usage: addCmd <name> <modulePath> <description>');
+    throw new Error('\u{1F6A8} Usage: addCmd <name> <modulePath> <description>');
   }
 
   assertFreeName(name);
 
   const abs = path.resolve(String(modulePath));
-  const fn = await loadUserModule(abs);
+  let fn;
+  try {
+    fn = await loadUserModule(abs);
+  } catch (err) {
+    const message = String(err?.message || err).split('\n')[0];
+    console.error(message.startsWith('\u{1F6A8}') ? message : `\u{1F6A8} ${message}`);
+    return;
+  }
   const record = { name, modulePath: abs, description };
   const records = readRegistry();
   records.push(record);
   writeRegistry(records);
   bind(record, fn);
 
-  console.log(`✅ Command ${name} added for every project.`);
+  console.log(`\u{2714} Command ${name} added for every project.`);
   console.log(`📄 Module: ${abs}`);
   return record;
 }
@@ -142,19 +149,34 @@ export function cmds() {
 }
 
 /**
- * Remove a user command from the registry and from this session.
- * Does not delete the module file.
- * @param {string} name
+ * Remove a user command, or every user command when no name is given.
+ * Does not delete the module files. `rmCmd` is the same command.
+ * @param {string} [name]
  * @returns {Array<{name: string, modulePath: string, description: string}>} The commands that remain.
- * @throws {Error} When no user command has that name.
+ * @throws {Error} When a name is given and no user command has that name.
  * @example
  * removeCmd('gasNow');
+ * removeCmd(); // remove every user command
  */
 export function removeCmd(name) {
   const records = readRegistry();
+
+  if (name === undefined || name === null || name === '') {
+    if (records.length === 0) {
+      console.info('ℹ️  No user commands to remove.');
+      return records;
+    }
+    if (r?.context) {
+      for (const record of records) delete r.context[record.name];
+    }
+    writeRegistry([]);
+    console.log(`🗑️  Removed ${records.length} user command${records.length === 1 ? '' : 's'}.`);
+    return [];
+  }
+
   const next = records.filter((record) => record.name !== name);
   if (next.length === records.length) {
-    throw new Error(`❌ No user command named "${name}".`);
+    throw new Error(`\u{1F6A8} No user command named "${name}".`);
   }
   writeRegistry(next);
   if (r?.context) delete r.context[name];
@@ -173,19 +195,19 @@ export async function loadUserCommands() {
   try {
     records = readRegistry();
   } catch (err) {
-    console.error(`❌ Could not read ${registryPath()}: ${err.message}`);
+    console.error(`\u{1F6A8} Could not read ${registryPath()}: ${err.message}`);
     return;
   }
 
   for (const record of records) {
     try {
       if (BUILTIN_COMMANDS.has(record.name) || r.context[record.name] !== undefined) {
-        console.error(`⚠️  User command "${record.name}" clashes with an existing command and was not loaded.`);
+        console.error(`\u{2622}  User command "${record.name}" clashes with an existing command and was not loaded.`);
         continue;
       }
       bind(record, await loadUserModule(record.modulePath));
     } catch (err) {
-      console.error(`❌ Could not load user command ${record.name} (${record.modulePath}): ${err.message}`);
+      console.error(`\u{1F6A8} Could not load user command ${record.name} (${record.modulePath}): ${err.message}`);
     }
   }
 }

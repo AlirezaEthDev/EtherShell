@@ -35,18 +35,18 @@ export { allAccounts, accounts, hdAccounts };
  */
 export function addAccounts(privKeyArr) {
     if(!privKeyArr){
-        throw `❌ You need to add at least one private key. If you have no private key you can create new accounts by 'newAccounts()'! `;
+        throw `\u{1F6A8} You need to add at least one private key. If you have no private key you can create new accounts by 'newAccounts()'! `;
     }
 
     if(!privKeyArr.length){
-        throw `❌ You need to add at least one private key. If you have no private key you can create new accounts by 'newAccounts()'! `;
+        throw `\u{1F6A8} You need to add at least one private key. If you have no private key you can create new accounts by 'newAccounts()'! `;
     }
 
     let newAccObj;
     const dupWallet = detectDupWallet(privKeyArr);
 
     if(dupWallet.status) {
-        throw `❌ Wallets may NOT be duplicated! You are adding wallet index ${dupWallet.index} again!`
+        throw `\u{1F6A8} Wallets may NOT be duplicated! You are adding wallet index ${dupWallet.index} again!`
     }
 
     const newFrom = allAccounts.length;
@@ -120,7 +120,7 @@ export function createAccounts(count = 1) {
 
     }
     updateWalletJSON(allAccounts);
-    console.info('⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!');
+    console.info('\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!');
     return allAccounts.slice(newFrom);
 }
 
@@ -151,7 +151,7 @@ export function createHD(count = 10) {
         hdAccounts.push(newAccObj);
     }
     updateWalletJSON(allAccounts);
-    console.info('⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!');
+    console.info('\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!');
     return allAccounts.slice(newFrom);
 }
 
@@ -161,7 +161,7 @@ export function createHD(count = 10) {
  * getAllAccounts();
  */
 export function getAllAccounts() {
-    console.info('⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!');
+    console.info('\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!');
     return allAccounts;
 }
 
@@ -171,7 +171,7 @@ export function getAllAccounts() {
  * getAccounts();
  */
 export function getAccounts() {
-    console.info('⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!');
+    console.info('\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!');
     return accounts;
 }
 
@@ -181,7 +181,7 @@ export function getAccounts() {
  * getHDAccounts();
  */
 export function getHDAccounts() {
-    console.info('⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!');
+    console.info('\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!');
     return hdAccounts;
 }
 
@@ -231,7 +231,7 @@ export function deleteAccount(accPointer) {
             deleteByIndex(indicesToDelete[i]);
         }
     } else {
-        throw `❌ Input ${accPointer} is NOT valid. Valid values are wallet index, address, and mnemonic.`;
+        throw `\u{1F6A8} Input ${accPointer} is NOT valid. Valid values are wallet index, address, and mnemonic.`;
     }
     fs.writeFileSync(w2CJSONPath, JSON.stringify(serializeBigInts(w2cObj), null, 2));
     return allAccounts
@@ -278,7 +278,7 @@ export async function connectWallet(count) {
         // Warn if the node does not actually hold these accounts
         if (nodeAddresses.length && !nodeAddresses.includes(newAccounts[0].address)) {
             console.warn(
-                '⚠️  The connected node does not manage these accounts. ' +
+                '\u{2622}  The connected node does not manage these accounts. ' +
                 'It may have been started with a different mnemonic.'
             );
         }
@@ -301,7 +301,7 @@ export async function connectWallet(count) {
 export async function getWalletInfo(accPointer) {
     try {
         if(!accPointer && accPointer != 0) {
-            throw new Error('❌ Empty input is NOT valid!');
+            throw new Error('\u{1F6A8} Empty input is NOT valid!');
         }
 
         if(typeof accPointer === 'number') {
@@ -331,7 +331,7 @@ export async function getWalletInfo(accPointer) {
 export function changeDefaultAccount(accPointer) {
     try {
         if(!accPointer && accPointer != 0) {
-            throw new Error('❌ Empty input is NOT valid!');
+            throw new Error('\u{1F6A8} Empty input is NOT valid!');
         }
 
         if(typeof accPointer === 'number') {
@@ -347,7 +347,7 @@ export function changeDefaultAccount(accPointer) {
         if(ethers.isHexString(accPointer, 32)) {
             const dupWallet = detectDupWallet(accPointer);
             if(dupWallet.status) {
-                throw `❌ Wallets may NOT be duplicated! You are adding wallet index ${dupWallet.index} again!`
+                throw `\u{1F6A8} Wallets may NOT be duplicated! You are adding wallet index ${dupWallet.index} again!`
             }
             const newAccount = new ethers.Wallet(accPointer, provider);
             const newAccObj = {
@@ -379,7 +379,7 @@ export function contractOf(pointer) {
         if(0 <= pointer && pointer <= allAccounts.length - 1) {
             walletAddr = allAccounts[pointer].address;
         } else {
-            throw `❌ Wallet index is NOT valid. Valid value is integer between 0 and ${allAccounts.length - 1}`;
+            throw `\u{1F6A8} Wallet index is NOT valid. Valid value is integer between 0 and ${allAccounts.length - 1}`;
         }
         // If the pointer is wallet address
     } else if(ethers.isAddress(pointer)) {
@@ -388,11 +388,11 @@ export function contractOf(pointer) {
             account => account.address?.toLowerCase() === pointer.toLowerCase()
         );
         if (!wallet) {
-            throw `❌ Wallet address NOT imported before!`;
+            throw `\u{1F6A8} Wallet address NOT imported before!`;
         }
         walletAddr = wallet.address;
     } else {
-        throw `❌ The input is neither index nor address!`
+        throw `\u{1F6A8} The input is neither index nor address!`
     }
     // Return deployed contracts of wallet
     if(!Array.isArray(w2cObj[walletAddr])) {
@@ -442,14 +442,14 @@ function _deriveHDAccounts(phrase, count, type) {
 
     const existingPhrase = allAccounts.find(wallet => wallet.phrase == normalizedPhrase);
     if(existingPhrase) {
-        throw `❌ HD wallet with this mnemonic phrase already exists at index ${existingPhrase.index}!`
+        throw `\u{1F6A8} HD wallet with this mnemonic phrase already exists at index ${existingPhrase.index}!`
     }
     
     for (let i = 0; i < count; i++) {
         const hdWallet = hdNode.derivePath(`44'/60'/0'/0/${i}`);
         const dupHDWallet = detectDupWallet(hdWallet.privateKey);
         if(dupHDWallet.status) {
-            throw `❌ Wallets may NOT be duplicated! You are adding wallet index ${dupHDWallet.index} again!`
+            throw `\u{1F6A8}  Wallets may NOT be duplicated! You are adding wallet index ${dupHDWallet.index} again!`
         } else {
             newAccObj = {
                 index: allAccounts.length,
@@ -466,6 +466,6 @@ function _deriveHDAccounts(phrase, count, type) {
         }
     }
     updateWalletJSON(allAccounts);
-    console.info('⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!');
+    console.info('\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!');
     return allAccounts.slice(newFrom);
 }

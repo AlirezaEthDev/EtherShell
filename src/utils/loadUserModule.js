@@ -40,23 +40,104 @@ const PROVIDED_PACKAGES = new Set(['ethers', 'semver', 'solc', 'typescript']);
 export async function loadUserModule(modulePath) {
   const abs = path.resolve(modulePath);
   if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
-    throw new Error(`❌ Module not found: ${abs}`);
+    throw new Error(`\u{1F6A8} Module not found: ${abs}`);
   }
 
   const ext = path.extname(abs).toLowerCase();
   let imported;
 
   if (JS_EXT.has(ext)) {
+    assertJsModuleKind(abs);
     imported = await importFile(abs);
   } else if (TS_EXT.has(ext)) {
     imported = await importTypeScript(abs);
   } else {
     throw new Error(
-      `❌ Unsupported module type "${ext}". Use .js, .mjs, .cjs, .ts, .mts, .cts, or .tsx.`
+      `\u{1F6A8} Unsupported module type "${ext}". Use .js, .mjs, .cjs, .ts, .mts, .cts, or .tsx.`
     );
   }
 
   return pickFunction(imported, abs);
+}
+
+/**
+ * A `.js` file is ESM only when the nearest package.json says so.
+ * Importing ESM syntax without that setting makes Node throw a syntax
+ * error large enough to leave the shell. Refuse it first, with a short message.
+ * `.mjs` is always ESM. `.cjs` is always CommonJS.
+ * @param {string} abs
+ * @returns {void}
+ */
+function assertJsModuleKind(abs) {
+  if (path.extname(abs).toLowerCase() !== '.js') return;
+
+  const source = fs.readFileSync(abs, 'utf8');
+  if (!looksLikeEsm(source)) return;
+
+  const pkg = nearestPackage(path.dirname(abs));
+  if (pkg?.type === 'module') return;
+
+  const where = pkg?.file
+    ? `${pkg.file} does not set "type": "module"`
+    : 'no package.json on the way up sets "type": "module"';
+  throw new Error(
+    `\u{1F6A8} Cannot load ${abs}. This file uses import/export, but ${where}. Add "type": "module" to that package.json, or rename the file to .mjs.`
+  );
+}
+
+/**
+ * True when the source has a top-level import or export.
+ * @param {string} source
+ * @returns {boolean}
+ */
+function looksLikeEsm(source) {
+  const stripped = source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:\\])\/\/.*$/gm, '$1');
+  return /^\s*(import|export)\s/m.test(stripped);
+}
+
+/**
+ * Nearest package.json, walking up from `startDir`.
+ * @param {string} startDir
+ * @returns {{ type?: string, file: string }|null}
+ */
+function nearestPackage(startDir) {
+  let dir = startDir;
+  for (;;) {
+    const file = path.join(dir, 'package.json');
+    if (fs.existsSync(file)) {
+      try {
+        const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+        return { type: pkg.type, file };
+      } catch {
+        return { file };
+      }
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+/**
+ * Keep a loader failure to one short line. Node's own message can include
+ * the source of an unrelated file and is large enough to drop the shell.
+ * @param {Error} err
+ * @param {string} abs
+ * @returns {Error}
+ */
+function friendlyLoadError(err, abs) {
+  const raw = String(err?.message || err).split('\n')[0].slice(0, 240);
+  if (
+    err?.code === 'ERR_REQUIRE_ESM'
+    || /type.: .module.|Failed to load the ES module|Unexpected token/i.test(raw)
+  ) {
+    return new Error(
+      `\u{1F6A8} Cannot load ${abs} as an ES module. Set "type": "module" in the nearest package.json, or rename the file to .mjs.`
+    );
+  }
+  return new Error(`\u{1F6A8} Could not load ${abs}: ${raw}`);
 }
 
 /**
@@ -78,7 +159,7 @@ async function importFile(abs) {
     if (err?.code === 'ERR_MODULE_NOT_FOUND') {
       return importRewritten(abs, err);
     }
-    throw err;
+    throw friendlyLoadError(err, abs);
   }
 }
 
@@ -95,7 +176,7 @@ async function importRewritten(abs, originalError) {
   const rewritten = await rewriteImports(source, path.dirname(abs));
 
   if (rewritten === source) {
-    throw originalError;
+    throw friendlyLoadError(originalError, abs);
   }
 
   const outDir = path.join(path.dirname(abs), '.ethershell-cache');
@@ -109,7 +190,7 @@ async function importRewritten(abs, originalError) {
     return await import(`${href}?v=${version}`);
   } catch (err) {
     throw new Error(
-      `❌ Could not load ${abs} after rewriting imports to use EtherShell packages.\n${err.message}`
+      `\u{1F6A8} Could not load ${abs} after rewriting imports to use EtherShell packages.\n${err.message}`
     );
   }
 }
@@ -228,7 +309,7 @@ async function compileTypeScript(abs) {
     ts = (await import('typescript')).default ?? await import('typescript');
   } catch {
     throw new Error(
-      '❌ This Node version cannot import TypeScript directly, and the `typescript` package is not installed. Install it next to EtherShell, or compile the module to JavaScript.'
+      '\u{1F6A8} This Node version cannot import TypeScript directly, and the `typescript` package is not installed. Install it next to EtherShell, or compile the module to JavaScript.'
     );
   }
 
@@ -265,7 +346,7 @@ function pickFunction(mod, abs) {
 
   if (!fn) {
     throw new Error(
-      `❌ ${abs} must export a function (default export, or a function named "command" or "run").`
+      `\u{1F6A8} ${abs} must export a function (default export, or a function named "command" or "run").`
     );
   }
   return fn;

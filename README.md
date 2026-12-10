@@ -4,7 +4,7 @@
 
 <h1 align="center">🚀 BUILD A MORE OPEN WORLD 🚀</h1>
 <h1 align="center">Interactive Solidity Smart Contract Console</h1>
-<h3 align="center">⚠️ WARNING: This package is in ALPHA testing, NOT production ready ⚠️</h3>
+<h3 align="center">\u{2622} WARNING: This package is in ALPHA testing, NOT production ready \u{2622}</h3>
 
 Interactive Node.js console for Solidity smart contract development. Write, compile, deploy, and manage smart contracts directly from the shell with an intuitive, Solidity-focused developer experience.
 
@@ -39,21 +39,22 @@ Interactive Node.js console for Solidity smart contract development. Write, comp
   - [4. Smart Contract Deployment](#4-smart-contract-deployment)
     - [Deploy New Contracts](#deploy-new-contracts)
     - [Add Existing Contracts](#add-existing-contracts)
-    - [Restore Stored Contracts](#restore-stored-contracts)
     - [Remove Contracts](#remove-contracts)
     - [Find Contracts Deployed by a Wallet](#find-contracts-deployed-by-a-wallet)
   - [5. Contract Interaction](#5-contract-interaction)
     - [View Contracts](#view-contracts)
     - [Call Contract Functions](#call-contract-functions)
-  - [6. Directory Navigation](#6-directory-navigation)
-  - [7. Help, About, and Your Commands](#7-help-about-and-your-commands)
-  - [8. Exit EtherShell](#8-exit-ethershell)
+  - [6. Your Commands](#6-your-commands)
+  - [7. Directory Navigation](#7-directory-navigation)
+  - [8. Help and About](#8-help-and-about)
+  - [9. Exit EtherShell](#9-exit-ethershell)
 - [🎯 Complete Usage Example](#-complete-usage-example)
 - [📋 Command Reference](#-command-reference)
   - [Network Commands](#network-commands)
   - [Wallet Commands](#wallet-commands)
   - [Compiler Commands](#compiler-commands)
   - [Contract Commands](#contract-commands)
+  - [Your Commands](#your-commands)
   - [Shell Commands](#shell-commands)
 - [🛠️ Setup for Development](#setup-for-development)
   - [Prerequisites](#prerequisites)
@@ -76,8 +77,7 @@ Interactive Node.js console for Solidity smart contract development. Write, comp
 - **Interactive REPL Shell** – A Node.js REPL with shell-style commands (`build ./contracts`, `deploy MyToken`) and a custom evaluator that automatically awaits Promise results, so you never type `await`.
 - **Solidity Compilation** – Compile contracts with a compiler pool, per-file version overrides, an EVM target, and configurable optimization and `viaIR` options. Compiler settings are saved in `config.json` and loaded again on the next start.
 - **Smart Contract Deployment** – Deploy contracts to any EVM network using ethers v6.
-- **Contract Registry** – List, add, restore, and remove deployed contracts; records are stored in `./ethershell/contracts.json`.
-- **Contract Restoration** – Recreate previously deployed or added contract proxies in a new session with `restoreContract`.
+- **Contract Registry** – List, add, and remove deployed contracts; records are stored in `./ethershell/contracts.json`.
 - **Wallet Management** – Create, import, and manage wallets (regular and HD wallets, plus node-managed accounts derived from the public local-node mnemonic), and look up the contracts each wallet deployed.
 - **Multi‑Network Support** – Switch between blockchain networks with persistent provider configuration.
 - **Contract Proxy Wrapper** – Enhanced contract interaction with a proxy that supports `from`, `value`, gas options, EIP‑1559 fields, and custom data. State-changing calls return the receipt with decoded `eventValues`.
@@ -166,7 +166,7 @@ URLs that contain `=` (for example `?key=abc`) cannot be typed this way, because
 ```text
 // Create a single random wallet
 EtherShell> newWallet
-⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!
+\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!
 [
   {
     index: 0,
@@ -178,7 +178,7 @@ EtherShell> newWallet
 
 // Create 5 new wallets at once
 EtherShell> newWallet 5
-⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!
+\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!
 [
   { index: 0, address: '0x...', ... },
   { index: 1, address: '0x...', ... },
@@ -206,7 +206,7 @@ Imported keys are stored with `type: 'user-imported'`.
 ```text
 // Create new HD wallet (10 derived accounts)
 EtherShell> newHDWallet
-⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!
+\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!
 [
   { index: 0, address: '0x...', phrase: '...', path: "m/44'/60'/0'/0/0/0", ... },
   { index: 1, address: '0x...', phrase: '...', path: "m/44'/60'/0'/0/0/1", ... },
@@ -218,7 +218,7 @@ EtherShell> newHDWallet 5
 
 // View all HD wallets
 EtherShell> hdWallets
-⚠️  The generated accounts are NOT safe. Do NOT use them on mainnet!
+\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!
 [ ... ]
 ```
 
@@ -241,7 +241,7 @@ EtherShell> connWallet 5
 
 `connWallet` is the short name for `connectWallet`.
 
-Local nodes do not hand out private keys over JSON-RPC. `connectWallet` derives accounts from the public Hardhat/Anvil mnemonic (`test test test test test test test test test test test junk`) on `m/44'/60'/0'/0/i`, stores the keys, and marks them `type: 'node-managed'`. Because the keys are stored, these accounts can sign `deploy`, `addContract`, `restoreContract`, and `{ from }`. They are still development keys. Do not use them on mainnet.
+Local nodes do not hand out private keys over JSON-RPC. `connectWallet` derives accounts from the public Hardhat/Anvil mnemonic (`test test test test test test test test test test test junk`) on `m/44'/60'/0'/0/i`, stores the keys, and marks them `type: 'node-managed'`. Because the keys are stored, these accounts can sign `deploy`, `addContract`, and `{ from }`. They are still development keys. Do not use them on mainnet.
 
 When `count` is omitted, EtherShell asks the node how many accounts it exposes and derives that many (Hardhat usually reports 20, Anvil 10). If the node cannot be asked, it derives 10. If the node is up but its first account is not the one this mnemonic produces, EtherShell prints a warning: the node was probably started with a different phrase. Import that phrase with `addHDWallet` instead.
 
@@ -269,7 +269,7 @@ EtherShell> walletInfo([0, 2, 1])
 
 #### Default Wallet
 
-The default wallet is the account EtherShell signs with when `deploy`, `addContract`, and `restoreContract` do not name another wallet. It is separate from the wallet list: creating or importing a wallet does not change it.
+The default wallet is the account EtherShell signs with when `deploy` and `addContract` do not name another wallet. It is separate from the wallet list: creating or importing a wallet does not change it.
 
 ```text
 // View the default wallet
@@ -329,12 +329,12 @@ EtherShell> compiler
 
 // Download a version, make it the default, and add it to the pool
 EtherShell> compUpdate 0.8.20
-✅ Default compiler: 0.8.20
+\u{2611} Default compiler: 0.8.20
 
 // Add more compilers without changing the default
 EtherShell> compAdd 0.8.26 0.8.29
-✅ Added solc 0.8.26
-✅ Added solc 0.8.29
+\u{2611} Added solc 0.8.26
+\u{2611} Added solc 0.8.29
 
 // Drop one version from the pool
 EtherShell> compRemove 0.8.26
@@ -354,7 +354,7 @@ EtherShell> compEvm default
 
 // Configure compilation options: gasOptimizer, viaIR, optimizerRuns
 EtherShell> compOpts true false 1000
-✅ Compiler options updated:
+\u{2611} Compiler options updated:
   Gas Optimizer: Enabled
   ViaIR: Disabled
   Optimizer Runs: 1000
@@ -403,14 +403,14 @@ A missing file, or a missing field, falls back to the bundled solc, optimizer of
 ```text
 // Compile all .sol files in ./contracts directory
 EtherShell> build
-✅ Contracts compiled into /path/to/build
+\u{2611} Contracts compiled into /path/to/build
 📦 Aggregated ABI generated at /path/to/build/abis/aggregated.abi.json
 📦 Aggregated bytecode generated at /path/to/build/bytecode/aggregated.bytecode.json
 📘 TypeScript types generated in /path/to/build/types
 
 // Compile a specific contract file
 EtherShell> build ./contracts/MyToken.sol
-✅ Contract compiled into /path/to/build
+\u{2611} Contract compiled into /path/to/build
 ...
 
 // Compile every .sol file under a directory
@@ -538,41 +538,6 @@ If you omit `walletIndex`, the default wallet is used. If you omit `abiPath`, Et
 
 All added/deployed contracts are also stored in `./ethershell/contracts.json`.
 
-#### Restore Stored Contracts
-
-Use `restoreContract` (short name `rsContract`) after restarting EtherShell to make previously deployed or added contracts available by name again. It takes no arguments and recreates contract proxies from the saved names, addresses, and ABI paths in the contract registry loaded from `./ethershell/contracts.json` at startup. It does not compile or redeploy contracts, send transactions, or restore on-chain state. Each proxy keeps the index and `deployType` saved on its record.
-
-Start EtherShell from the same project root, then confirm the network and select an existing wallet with a private key before restoring:
-
-```text
-// Connect to the network where the stored contracts are deployed
-// Skip this if the saved RPC endpoint already points to the correct network
-EtherShell> rpc http://127.0.0.1:8545
-
-// Select an existing wallet
-// Replace 0 with the appropriate wallet index
-EtherShell> changeDefWallet 0
-
-// Restore all registered contracts into the current session
-EtherShell> restoreContract
-// Short name
-EtherShell> rsContract
-Stored contracts instantiating ...
-All stored contracts instantiated!
-
-// A stored contract named MyToken is now available again
-EtherShell> MyToken.balanceOf('0x1234...5678')
-```
-
-**Requirements and behavior:**
-
-- Keep `./ethershell/contracts.json` and the ABI files referenced by its entries. Relative ABI paths are resolved from the current working directory; if you delete or move build artifacts, restore the ABI files at their recorded paths before running the command.
-- Every restored contract uses the current default wallet. The selected account must have a private key. Accounts created by `connectWallet` qualify, because their keys are stored. A node that was started with a different mnemonic does not: those `node-managed` keys will not match it.
-- **All contracts are attached to the currently selected network.** The command does not switch networks using the stored `chain` or `chainId`, validate them against the active network, or recover a custom RPC URL previously passed to `deploy` or `addContract`. Use this bulk command only when the stored contracts belong to the active network; for a mixed-network registry, attach contracts individually with `addContract <name> <address> <walletIndex> <abiPath> <chainURL>` instead.
-- The command restores all registry entries; it has no contract-name, wallet-index, or network arguments. If the registry is empty it returns `The storage is empty!`. On success, it prints the messages shown above rather than returning a contract list. Use `contracts` to inspect the registry.
-- Restoration uses the registry already loaded in memory. If you manually edit `contracts.json` while EtherShell is running, restart the console to load those changes. The same is true of a hand-edited `config.json`.
-- Run it once when resuming a session. Repeating it recreates the named proxies and appends contract references to the default wallet's in-memory contract list, but does not add duplicate entries to `contracts.json`. Each run also records the contract again under the wallet in `wallet2contract.json`, so `depContOf` can list a contract more than once. If an entry fails to restore, the command stops at that error; contracts restored before the error remain available.
-
 #### Remove Contracts
 
 ```text
@@ -609,7 +574,7 @@ EtherShell> depContOf 0
 EtherShell> depContOf 0x1234...5678
 ```
 
-`depContOf` reads `./ethershell/wallet2contract.json`, which `deploy`, `addContract`, and `restoreContract` update. It throws if the index is out of range or the address was never imported.
+`depContOf` reads `./ethershell/wallet2contract.json`, which `deploy` and `addContract` update. It throws if the index is out of range or the address was never imported.
 
 ### 5. Contract Interaction
 
@@ -702,7 +667,32 @@ The shell waits for Promises automatically, so do not type `await`. A state-chan
 
 The `data` option is ignored with a warning, because calldata is encoded automatically from the function call.
 
-### 6. Directory Navigation
+### 6. Your Commands
+
+A command EtherShell does not have can be added from a JavaScript or TypeScript file anywhere on disk. The same command is then available in every project.
+
+```text
+EtherShell> addCmd gasNow D:/cmds/gasNow.ts Print the current gas price
+\u{2611} Command gasNow added for every project.
+📄 Module: D:\cmds\gasNow.ts
+
+EtherShell> cmds
+EtherShell> removeCmd gasNow
+// Short name
+EtherShell> rmCmd gasNow
+🗑️  Command gasNow removed.
+
+// Remove every user command. The module files stay on disk.
+EtherShell> removeCmd
+🗑️  Removed 2 user commands.
+EtherShell> rmCmd
+```
+
+`rmCmd` is the short name for `removeCmd`. With no name, both remove every user command.
+
+The file must export a function as `default`, `command`, or `run`. The name cannot match a built-in command. Saved commands live in `~/.ethershell/commands.json`, not in the project `./ethershell` folder.
+
+### 7. Directory Navigation
 
 EtherShell includes small shell-style commands for moving around the file system.
 
@@ -743,36 +733,18 @@ EtherShell> popd
 
 `pushd` and `popd` print the stack with the current directory first. The stack lives only for the current session. A path that contains spaces needs quotes, so write it with parentheses, for example `cd('../my project')`.
 
-> **Important:** EtherShell finds its data with relative paths such as `./ethershell`, `./contracts`, and `./build`, and those paths follow the current directory. Use these commands to look around, then return to the project root (for example with `popd`) before you run commands that read or write project data, such as `build`, `deploy`, `newWallet`, or `restoreContract`.
+> **Important:** EtherShell finds its data with relative paths such as `./ethershell`, `./contracts`, and `./build`, and those paths follow the current directory. Use these commands to look around, then return to the project root (for example with `popd`) before you run commands that read or write project data, such as `build`, `deploy`, or `newWallet`.
 
-### 7. Help, About, and Your Commands
+### 8. Help and About
 
 ```text
 EtherShell> help
 EtherShell> about
 ```
 
-`help` prints every built-in command, grouped by network, compiler, wallets, contracts, directory, your commands, and the shell. `about` prints what EtherShell is, the GitHub and npm links, contact, and the donation address. The links are clickable in Windows Terminal, iTerm2, and GNOME Terminal.
+`help` prints every built-in command, grouped by network, compiler, wallets, contracts, directory, and the shell. `about` prints what EtherShell is, the GitHub and npm links, contact, and the donation address. The links are clickable in Windows Terminal, iTerm2, and GNOME Terminal.
 
-A command EtherShell does not have can be added from a JavaScript or TypeScript file anywhere on disk. The same command is then available in every project.
-
-```text
-EtherShell> addCmd gasNow D:/cmds/gasNow.ts Print the current gas price
-✅ Command gasNow added for every project.
-📄 Module: D:\cmds\gasNow.ts
-
-EtherShell> cmds
-EtherShell> removeCmd gasNow
-// Short name
-EtherShell> rmCmd gasNow
-🗑️  Command gasNow removed.
-```
-
-`rmCmd` is the short name for `removeCmd`.
-
-The file must export a function as `default`, `command`, or `run`. The name cannot match a built-in command. Saved commands live in `~/.ethershell/commands.json`, not in the project `./ethershell` folder.
-
-### 8. Exit EtherShell
+### 9. Exit EtherShell
 
 ```text
 EtherShell> exit
@@ -823,17 +795,15 @@ EtherShell> MyToken.balanceOf('0x...')
 EtherShell> contracts
 ```
 
-To resume working with the same contracts after restarting EtherShell in this project, check the network and default wallet, then restore the saved contract proxies. Compiler settings saved in `config.json` are already loaded; you do not have to run `compOpts` again unless you want to change them.
+Compiler settings saved in `config.json` are already loaded on the next start. You do not have to run `compOpts` again unless you want to change them. Contract names from the previous session are not put back on the shell. Add a saved address again with `addContract`.
 
 ```text
 EtherShell> rpcInfo
 EtherShell> defWallet
 EtherShell> compInfo
-EtherShell> restoreContract
+EtherShell> addContract MyToken 0x... 0 ./build/abis/MyToken.abi.json
 EtherShell> MyToken.balanceOf('0x...')
 ```
-
-See [Restore Stored Contracts](#restore-stored-contracts) for prerequisites and network limitations.
 
 ## 📋 Command Reference
 
@@ -892,10 +862,17 @@ Selecting contracts by name for `build` uses a quoted array: `build(path, ['Name
 |---------------------------------------------------------------------------|-----------------------------------------------|
 | `deploy <name> [args] [index] [chainURL] [abiLocation] [bytecodeLocation]` | Deploy new contract (`args` as numbers, e.g. `[1000000]`). `deployType` is `ethershell-deployed` |
 | `addContract <name> <address> [index] [abiPath] [chainURL]`               | Add existing contract. `deployType` is `pre-deployed` |
-| `restoreContract`                                                         | Restore stored proxies. Alias: `rsContract`               |
 | `removeContract [index or several indices]`                               | Remove records. Alias: `rmContract`. No argument removes all |
 | `contracts [index, address, or name]`                                     | List contracts or get one                     |
 | `depContOf <index or address>`                                            | List contracts recorded for a wallet          |
+
+### Your Commands
+
+| Command                              | Description                                              |
+|--------------------------------------|----------------------------------------------------------|
+| `addCmd <name> <path> <description>` | Add a JS or TS command for every project                 |
+| `cmds`                               | List commands you added                                  |
+| `removeCmd [name]`                   | Remove one command, or all of them when no name is given. Alias: `rmCmd` |
 
 ### Shell Commands
 
@@ -908,9 +885,6 @@ Selecting contracts by name for `build` uses a quoted array: `build(path, ['Name
 | `popd`           | Return to the most recently saved directory      |
 | `help`           | List the built-in commands                       |
 | `about`          | What EtherShell is, and who built it             |
-| `addCmd <name> <path> <description>` | Add a JS or TS command for every project |
-| `cmds`           | List commands you added                          |
-| `removeCmd <name>` | Remove a command you added. Alias: `rmCmd`       |
 | `exit`           | Close EtherShell. Alias: `q`                     |
 
 <a id="setup-for-development"></a>
@@ -935,7 +909,7 @@ ethershell/
 │   │   ├── shell.js            # REPL handle used by services
 │   │   └── walletContracts.js  # wallet address -> deployed contracts
 │   ├── services/               # One module per shell command group
-│   │   ├── addContracts.js     # deploy, add, restore, remove
+│   │   ├── addContracts.js     # deploy, add, remove
 │   │   ├── build.js            # Compiler pool, EVM target, build, flatten
 │   │   ├── configSync.js       # Load and save config.json, provider, compiler options
 │   │   ├── contracts.js        # contracts lookup
@@ -1043,7 +1017,7 @@ The default wallet entry is a copy of the wallet record, so `config.json` can co
 
 ## 🔒 Security Warnings
 
-⚠️ **IMPORTANT SECURITY NOTES:**
+\u{2622} **IMPORTANT SECURITY NOTES:**
 
 1. Never use generated accounts on mainnet – they are for development and testing only.
 2. Keep private keys secret – `wallets.json` and `config.json` store private keys (and HD mnemonics) in plain text, so do not commit them. `connectWallet` writes the public Hardhat/Anvil mnemonic and its derived keys into the same file.
@@ -1108,13 +1082,12 @@ Solution: npm install
 - Check `compInfo`. `version`, `versions`, `overrides`, `evmVersion`, `optimizer`, `viaIR`, `optimizerRuns`, and `compilePath` all come from that file.
 - The binary for `version` is downloaded on the first `build` that needs it, into `./ethershell/compilers`.
 
-**Issue: stored contract variables are unavailable after restarting EtherShell**
+**Issue: a contract name from the last session is not on the shell**
 
-- Start EtherShell from the same project root so it loads the correct `./ethershell/contracts.json`.
-- Confirm the correct network with `rpcInfo` and select a wallet with a private key using `changeDefWallet <index>`.
-- Run `restoreContract` before calling stored contracts by name.
-- If restoration fails, check that the saved ABI paths still point to readable, valid ABI JSON files and that the RPC endpoint is reachable. After fixing an ABI path in `contracts.json`, restart EtherShell before retrying.
-- If a local development chain was reset, restoring proxies does not bring back its deployed code or state; redeploy the contracts and use the new addresses.
+- EtherShell does not put saved contract names back on the shell after a restart.
+- Add the address again with `addContract`, using the ABI under `build/abis`.
+- Start from the same project root so `./ethershell/contracts.json` and the ABI files are the ones you expect.
+- If a local development chain was reset, the old address has no code. Deploy again.
 
 **Issue: errors about `./ethershell/...` files after using `cd`**
 

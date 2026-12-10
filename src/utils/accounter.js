@@ -44,7 +44,7 @@ export function deleteByIndex(index) {
  */
 export function deleteByIndexArr(indices) {
     if (!indices || !indices.length) {
-        console.error('❌ Empty input is NOT valid!');
+        console.error('\u{1F6A8} Empty input is NOT valid!');
         return;
     }
     
@@ -107,7 +107,7 @@ export function detectDupWallet(privKeyArr) {
  */
 async function _getAccArrInfo(_indices) {
     if (!_indices || !_indices.length) {
-        console.error('❌ Empty input is NOT valid!');
+        console.error('\u{1F6A8} Empty input is NOT valid!');
         return;
     }
 
@@ -120,7 +120,7 @@ async function _getAccArrInfo(_indices) {
         walletInfoArr.push(await _getAccountInfo(index));
     }
     if (!walletInfoArr) {
-        return `❌ There are not such wallets!`;
+        return `\u{1F6A8} There are not such wallets!`;
     } else {
         return walletInfoArr;
     }
@@ -164,7 +164,7 @@ async function _getAccountInfo(_index) {
 function _deleteBySingIndex(_index) {
     const accountIndex = allAccounts.findIndex(acc => acc.index === _index);
     if (accountIndex === -1) {
-        console.error(`❌ Wallet index ${_index} is NOT valid!`);
+        console.error(`\u{1F6A8} Wallet index ${_index} is NOT valid!`);
         return;
     }
     const removedAccount = allAccounts[accountIndex];

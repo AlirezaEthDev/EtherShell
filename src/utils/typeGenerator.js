@@ -20,7 +20,7 @@ export function generateContractTypes(contractName, abi, outputPath) {
     // Ensure input is ABI array
     if (!Array.isArray(abi)) {
       throw new TypeError(
-        `❌ Cannot generate types for "${contractName}": expected an ABI array`
+        `\u{1F6A8} Cannot generate types for "${contractName}": expected an ABI array`
       );
     }
     // Ensure output directory exists
@@ -36,7 +36,7 @@ export function generateContractTypes(contractName, abi, outputPath) {
     
     return typePath;
   } catch (error) {
-    console.error(`❌ Error generating types for ${contractName}:`, error.message);
+    console.error(`\u{1F6A8} Error generating types for ${contractName}:`, error.message);
     throw error;
   }
 }
@@ -59,7 +59,7 @@ export function generateAllTypes(
     const abisPath = path.join(buildPath, 'abis');
 
     if (!fs.existsSync(abisPath)) {
-      throw new Error(`❌ ABIs directory not found at ${abisPath}`);
+      throw new Error(`\u{1F6A8} ABIs directory not found at ${abisPath}`);
     }
 
     fs.mkdirSync(typesOutputPath, { recursive: true });
@@ -83,7 +83,7 @@ export function generateAllTypes(
 
       if (!Array.isArray(abi)) {
         throw new TypeError(
-          `❌ Invalid ABI in ${abiPath}: expected an ABI array`
+          `\u{1F6A8} Invalid ABI in ${abiPath}: expected an ABI array`
         );
       }
 
@@ -100,7 +100,7 @@ export function generateAllTypes(
 
     return generatedFiles;
   } catch (error) {
-    console.error('❌ Error generating types:', error.message);
+    console.error('\u{1F6A8} Error generating types:', error.message);
     throw error;
   }
 }

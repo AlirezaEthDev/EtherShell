@@ -78,7 +78,7 @@ export function appendContract(contractRecord, proxiedContract) {
     // Checking duplication
     const isDuplicated = detectDupContract(contractToStore.address, contractToStore.chainId);
     if(isDuplicated.status) {
-        throw `❌ Contracts may NOT be duplicated! You are adding contract index ${isDuplicated.index} again!`
+        throw `\u{1F6A8} Contracts may NOT be duplicated! You are adding contract index ${isDuplicated.index} again!`
     }
     // Store new record on contracts array
     contracts.push(contractToStore);
@@ -132,39 +132,6 @@ function detectDupContract(contractAddr, chainId) {
 }
 
 /**
- * Re-instantiate every stored contract on the active REPL.
- * Empty storage returns a message and does not throw.
- * Each proxy keeps the index and deploy type saved on its record.
- * @async
- * @returns {Promise<string|undefined>} `'The storage is empty!'` when the
- *   registry is empty. Otherwise `undefined` after the proxies are registered.
- */
-export async function restoreContract() {
-  if (contracts.length === 0) {
-    return 'ℹ️  The storage is empty!';
-  }
-
-  console.info('⏳ Stored contracts instantiating ...');
-
-  for (const record of contracts) {
-    const result = await _add(
-      record.name,
-      record.address,
-      configFile.defaultWallet.index,
-      record.abiPath,
-      undefined,
-      record.deployType
-    );
-
-    result.proxiedContract._contractIndex = record.index;
-    result.proxiedContract._contractDeployType = record.deployType;
-  }
-
-  console.info('✅ All stored contracts instantiated!');
-}
-
-
-/**
  * Deploy a new smart contract to the blockchain
  * @async
  * @param {string} contractName - Name of the contract to deploy
@@ -189,13 +156,13 @@ export async function deploy(contractName, args, accIndex, chain, abiLoc, byteco
         let wallet;
 
         if(!contractName) {
-            throw new Error('❌ Contract name is empty');
+            throw new Error('\u{1F6A8} Contract name is empty');
         }
 
         const contractArgs = args || [];
 
         if(accIndex > allAccounts.length - 1) {
-            throw new Error('❌ Wallet index is out of range');
+            throw new Error('\u{1F6A8} Wallet index is out of range');
         }
 
         if(chain) {
@@ -329,13 +296,13 @@ export async function deploy(contractName, args, accIndex, chain, abiLoc, byteco
 export async function addContract(contractName, contractAddr, accIndex, abiLoc, chain) {
     try {
         if (!contractAddr || !ethers.isAddress(contractAddr)) {
-            throw new Error('❌ Contract address is missing or not a valid address.');
+            throw new Error('\u{1F6A8} Contract address is missing or not a valid address.');
         }
 
         const currentProvider = chain ? new ethers.JsonRpcProvider(chain) : provider;
         const code = await currentProvider.getCode(contractAddr);
         if (!code || code === '0x' || code === '0x0') {
-            throw new Error(`❌ No contract code at ${contractAddr} on this network.`);
+            throw new Error(`\u{1F6A8} No contract code at ${contractAddr} on this network.`);
         }
 
         const result = await _add(contractName, contractAddr, accIndex, abiLoc, chain);
@@ -402,7 +369,7 @@ export async function deleteContract(contPointer) {
         return;
     } else if (typeof contPointer === 'number') {
         if (!(0 <= contPointer && contPointer < contracts.length)) {
-            throw `❌ The contract index is INVALID.... Index must be between 0 and ${contracts.length - 1} `;
+            throw `\u{1F6A8} The contract index is INVALID.... Index must be between 0 and ${contracts.length - 1} `;
         }
 
         _deleteContract(contPointer);
@@ -412,17 +379,17 @@ export async function deleteContract(contPointer) {
 
         for (const contIndex of sortedIndices) {
             if (typeof contIndex !== 'number') {
-                throw `❌ Only contract index is valid. Your input (${contPointer}) is NOT index`;
+                throw `\u{1F6A8} Only contract index is valid. Your input (${contPointer}) is NOT index`;
             }
 
             if (!(0 <= contIndex && contIndex < contracts.length)) {
-                throw `❌ The contract index is INVALID.... Index must be between 0 and ${contracts.length - 1} `;
+                throw `\u{1F6A8} The contract index is INVALID.... Index must be between 0 and ${contracts.length - 1} `;
             }
 
             _deleteContract(contIndex);
         }
     } else {
-        throw `❌ Only contract index or index array is valid. Your input (${contPointer}) is NOT valid`;
+        throw `\u{1F6A8} Only contract index or index array is valid. Your input (${contPointer}) is NOT valid`;
     }
 
     // Update contracts.json file
@@ -461,7 +428,6 @@ export async function deleteContract(contPointer) {
  *   JSON-RPC URL. Defaults to the currently configured provider.
  * @param {string} [deployType]
  *   Value stored on the wallet-to-contract record. Defaults to `pre-deployed`.
- *   `restoreContract` passes the type saved on the registry record.
  * @returns {Promise<{
  *   index: number,
  *   name: string,
@@ -486,7 +452,7 @@ async function _add(contractName, contractAddr, accIndex, abiLoc, chain, deployT
     let wallet;
 
     if(!contractAddr) {
-        throw new Error('❌ Contract address may not be null or undefined!');
+        throw new Error('\u{1F6A8} Contract address may not be null or undefined!');
     }
 
     if(chain) {

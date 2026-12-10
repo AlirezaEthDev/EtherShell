@@ -40,7 +40,7 @@ const PROVIDED_PACKAGES = new Set(['ethers', 'semver', 'solc', 'typescript']);
 export async function loadUserModule(modulePath) {
   const abs = path.resolve(modulePath);
   if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
-    throw new Error(`\u{1F6A8} Module not found: ${abs}`);
+    throw new Error(`❌ Module not found: ${abs}`);
   }
 
   const ext = path.extname(abs).toLowerCase();
@@ -53,7 +53,7 @@ export async function loadUserModule(modulePath) {
     imported = await importTypeScript(abs);
   } else {
     throw new Error(
-      `\u{1F6A8} Unsupported module type "${ext}". Use .js, .mjs, .cjs, .ts, .mts, .cts, or .tsx.`
+      `❌ Unsupported module type "${ext}". Use .js, .mjs, .cjs, .ts, .mts, .cts, or .tsx.`
     );
   }
 
@@ -81,7 +81,7 @@ function assertJsModuleKind(abs) {
     ? `${pkg.file} does not set "type": "module"`
     : 'no package.json on the way up sets "type": "module"';
   throw new Error(
-    `\u{1F6A8} Cannot load ${abs}. This file uses import/export, but ${where}. Add "type": "module" to that package.json, or rename the file to .mjs.`
+    `❌ Cannot load ${abs}. This file uses import/export, but ${where}. Add "type": "module" to that package.json, or rename the file to .mjs.`
   );
 }
 
@@ -134,10 +134,10 @@ function friendlyLoadError(err, abs) {
     || /type.: .module.|Failed to load the ES module|Unexpected token/i.test(raw)
   ) {
     return new Error(
-      `\u{1F6A8} Cannot load ${abs} as an ES module. Set "type": "module" in the nearest package.json, or rename the file to .mjs.`
+      `❌ Cannot load ${abs} as an ES module. Set "type": "module" in the nearest package.json, or rename the file to .mjs.`
     );
   }
-  return new Error(`\u{1F6A8} Could not load ${abs}: ${raw}`);
+  return new Error(`❌ Could not load ${abs}: ${raw}`);
 }
 
 /**
@@ -190,7 +190,8 @@ async function importRewritten(abs, originalError) {
     return await import(`${href}?v=${version}`);
   } catch (err) {
     throw new Error(
-      `\u{1F6A8} Could not load ${abs} after rewriting imports to use EtherShell packages.\n${err.message}`
+      `❌ Could not load ${abs} after rewriting imports.\n${err.message}\n` +
+      `Tip: for TypeScript, make sure the file compiles and that relative imports point to files Node can load (.js/.mjs).`
     );
   }
 }
@@ -277,10 +278,17 @@ function packageRoot(spec) {
  * @returns {Promise<Object>}
  */
 async function importTypeScript(abs) {
+  // Prefer native type-stripping when it works.
+  // Any failure (missing package, unsupported extension, syntax after rewrite, etc.)
+  // falls back to a full transpile so the rewrite logic always sees clean JavaScript.
   try {
     return await importFile(abs);
   } catch (err) {
-    if (!isTypeScriptUnsupported(err)) throw err;
+    if (isTypeScriptUnsupported(err) || err?.code === 'ERR_MODULE_NOT_FOUND' || /Could not load .* after rewriting/i.test(err?.message || '')) {
+      // fall through to compile
+    } else {
+      throw err;
+    }
   }
 
   const compiled = await compileTypeScript(abs);
@@ -309,7 +317,7 @@ async function compileTypeScript(abs) {
     ts = (await import('typescript')).default ?? await import('typescript');
   } catch {
     throw new Error(
-      '\u{1F6A8} This Node version cannot import TypeScript directly, and the `typescript` package is not installed. Install it next to EtherShell, or compile the module to JavaScript.'
+      '❌ This Node version cannot import TypeScript directly, and the `typescript` package is not installed. Install it next to EtherShell, or compile the module to JavaScript.'
     );
   }
 
@@ -346,7 +354,7 @@ function pickFunction(mod, abs) {
 
   if (!fn) {
     throw new Error(
-      `\u{1F6A8} ${abs} must export a function (default export, or a function named "command" or "run").`
+      `❌ ${abs} must export a function (default export, or a function named "command" or "run").`
     );
   }
   return fn;

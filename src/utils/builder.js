@@ -218,7 +218,12 @@ export async function build(fullPath, selectedContracts, buildPath) {
     // Filter out warnings, only throw on actual errors
     const errors = output.errors.filter((err) => err.severity === 'error');
     if (errors.length > 0) {
-      throw errors;
+      const text = errors
+        .map((e) => (e.formattedMessage || e.message || JSON.stringify(e)).trim())
+        .join('\n\n');
+      const error = new Error(text);
+      error.solcErrors = errors;
+      throw error;
     }
   }
 

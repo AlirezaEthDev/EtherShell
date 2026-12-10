@@ -4,7 +4,7 @@
 
 <h1 align="center">🚀 BUILD A MORE OPEN WORLD 🚀</h1>
 <h1 align="center">Interactive Solidity Smart Contract Console</h1>
-<h3 align="center">\u{2622} WARNING: This package is in ALPHA testing, NOT production ready \u{2622}</h3>
+<h3 align="center">☢️ WARNING: This package is in ALPHA testing, NOT production ready ☢️</h3>
 
 Interactive Node.js console for Solidity smart contract development. Write, compile, deploy, and manage smart contracts directly from the shell with an intuitive, Solidity-focused developer experience.
 
@@ -166,7 +166,7 @@ URLs that contain `=` (for example `?key=abc`) cannot be typed this way, because
 ```text
 // Create a single random wallet
 EtherShell> newWallet
-\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!
+☢️  The generated accounts are NOT safe. Do NOT use them on mainnet!
 [
   {
     index: 0,
@@ -178,7 +178,7 @@ EtherShell> newWallet
 
 // Create 5 new wallets at once
 EtherShell> newWallet 5
-\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!
+☢️  The generated accounts are NOT safe. Do NOT use them on mainnet!
 [
   { index: 0, address: '0x...', ... },
   { index: 1, address: '0x...', ... },
@@ -206,7 +206,7 @@ Imported keys are stored with `type: 'user-imported'`.
 ```text
 // Create new HD wallet (10 derived accounts)
 EtherShell> newHDWallet
-\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!
+☢️  The generated accounts are NOT safe. Do NOT use them on mainnet!
 [
   { index: 0, address: '0x...', phrase: '...', path: "m/44'/60'/0'/0/0/0", ... },
   { index: 1, address: '0x...', phrase: '...', path: "m/44'/60'/0'/0/0/1", ... },
@@ -218,7 +218,7 @@ EtherShell> newHDWallet 5
 
 // View all HD wallets
 EtherShell> hdWallets
-\u{2622}  The generated accounts are NOT safe. Do NOT use them on mainnet!
+☢️  The generated accounts are NOT safe. Do NOT use them on mainnet!
 [ ... ]
 ```
 
@@ -329,12 +329,12 @@ EtherShell> compiler
 
 // Download a version, make it the default, and add it to the pool
 EtherShell> compUpdate 0.8.20
-\u{2611} Default compiler: 0.8.20
+✔️ Default compiler: 0.8.20
 
 // Add more compilers without changing the default
 EtherShell> compAdd 0.8.26 0.8.29
-\u{2611} Added solc 0.8.26
-\u{2611} Added solc 0.8.29
+✔️ Added solc 0.8.26
+✔️ Added solc 0.8.29
 
 // Drop one version from the pool
 EtherShell> compRemove 0.8.26
@@ -354,7 +354,7 @@ EtherShell> compEvm default
 
 // Configure compilation options: gasOptimizer, viaIR, optimizerRuns
 EtherShell> compOpts true false 1000
-\u{2611} Compiler options updated:
+✔️ Compiler options updated:
   Gas Optimizer: Enabled
   ViaIR: Disabled
   Optimizer Runs: 1000
@@ -403,14 +403,14 @@ A missing file, or a missing field, falls back to the bundled solc, optimizer of
 ```text
 // Compile all .sol files in ./contracts directory
 EtherShell> build
-\u{2611} Contracts compiled into /path/to/build
+✔️ Contracts compiled into /path/to/build
 📦 Aggregated ABI generated at /path/to/build/abis/aggregated.abi.json
 📦 Aggregated bytecode generated at /path/to/build/bytecode/aggregated.bytecode.json
 📘 TypeScript types generated in /path/to/build/types
 
 // Compile a specific contract file
 EtherShell> build ./contracts/MyToken.sol
-\u{2611} Contract compiled into /path/to/build
+✔️ Contract compiled into /path/to/build
 ...
 
 // Compile every .sol file under a directory
@@ -673,7 +673,7 @@ A command EtherShell does not have can be added from a JavaScript or TypeScript 
 
 ```text
 EtherShell> addCmd gasNow D:/cmds/gasNow.ts Print the current gas price
-\u{2611} Command gasNow added for every project.
+✔️ Command gasNow added for every project.
 📄 Module: D:\cmds\gasNow.ts
 
 EtherShell> cmds
@@ -1017,7 +1017,7 @@ The default wallet entry is a copy of the wallet record, so `config.json` can co
 
 ## 🔒 Security Warnings
 
-\u{2622} **IMPORTANT SECURITY NOTES:**
+☢️ **IMPORTANT SECURITY NOTES:**
 
 1. Never use generated accounts on mainnet – they are for development and testing only.
 2. Keep private keys secret – `wallets.json` and `config.json` store private keys (and HD mnemonics) in plain text, so do not commit them. `connectWallet` writes the public Hardhat/Anvil mnemonic and its derived keys into the same file.

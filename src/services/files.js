@@ -35,7 +35,7 @@ export function deleteDirectory(dirPath){
     if (err.code === 'ENOENT') {
       console.info('\u{2622}  Directory does not exist');
     } else {
-      console.error('❌ Error deleting directory:', err);
+      console.error('\u{1F6A8} Error deleting directory:', err);
     }
   }
 }

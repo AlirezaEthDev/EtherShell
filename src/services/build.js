@@ -32,7 +32,7 @@ export function setEvmVersion(name) {
   if (name === 'default' || name === null) c.evmVersion = null;
   else {
     const canon = EVM_VERSIONS.find((v) => v.toLowerCase() === String(name).toLowerCase());
-    if (!canon) { console.error(`❌ Unknown EVM version. Use one of: ${EVM_VERSIONS.join(', ')}`); return; }
+    if (!canon) { console.error(`\u{1F6A8} Unknown EVM version. Use one of: ${EVM_VERSIONS.join(', ')}`); return; }
     c.evmVersion = canon;
   }
   save();
@@ -57,7 +57,7 @@ export async function updateCompiler(version) {
       if (!c.versions.includes(full)) c.versions.push(full);
       save();
       console.log(`\u{2714} Default compiler: ${shortOf(full)}`);
-  } catch (err) { console.error(`❌ ${err.message}`); }
+  } catch (err) { console.error(`\u{1F6A8} ${err.message}`); }
 }
 
 /** Add one or more compilers to the pool and download them now */
@@ -68,7 +68,7 @@ export async function addCompiler(...versions) {
       await getSolc(full);
       if (!configFile.compiler.versions.includes(full)) configFile.compiler.versions.push(full);
       console.log(`\u{2714} Added solc ${shortOf(full)}`);
-    } catch (err) { console.error(`❌ ${err.message}`); }
+    } catch (err) { console.error(`\u{1F6A8} ${err.message}`); }
   }
   save();
 }
@@ -143,7 +143,7 @@ export function compilerOptions(gasOptimizer, viaIR, optimizerRuns = 200) {
     }
 
   } catch (error) {
-      console.error(`❌ Error setting compiler options: ${error.message}`);
+      console.error(`\u{1F6A8} Error setting compiler options: ${error.message}`);
       return null;
   }
 }
@@ -254,8 +254,34 @@ export async function compile(fullPath, selectedContracts, buildPath){
   generateAllTypes(buildPath, typesOutputPath);
   console.log(`📘 TypeScript types generated in ${path.resolve(typesOutputPath)}`);
   } catch(err){
-      console.error(`❌ ${err.message || err}`);
+      console.error(`\u{1F6A8} ${formatBuildError(err)}`);
   }
+}
+
+/**
+ * Turn a thrown compiler value into text.
+ * solc errors are objects; stringifying one prints "[object Object]".
+ * @param {*} err
+ * @returns {string}
+ */
+function formatBuildError(err) {
+  if (Array.isArray(err)) {
+    return err.map(formatBuildError).filter(Boolean).join('\n\n');
+  }
+  if (err && typeof err === 'object') {
+    if (typeof err.formattedMessage === 'string' && err.formattedMessage.trim()) {
+      return err.formattedMessage.trim();
+    }
+    if (typeof err.message === 'string' && err.message.trim()) {
+      return err.message.trim();
+    }
+    try {
+      return JSON.stringify(err, null, 2);
+    } catch {
+      return String(err);
+    }
+  }
+  return String(err);
 }
 
 /**

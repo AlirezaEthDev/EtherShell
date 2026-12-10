@@ -48,7 +48,7 @@ function syncProject() {
         unbindProjectContracts(previousNames);
         console.info(`🔄 Project synced: ${process.cwd()}`);
     } catch (error) {
-        console.error(`❌ Could not sync project at ${process.cwd()}: ${error.message}`);
+        console.error(`\u{1F6A8} Could not sync project at ${process.cwd()}: ${error.message}`);
     }
 }
 
@@ -69,7 +69,7 @@ export function changeDir(directory) {
         console.log(`📁 Current directory: ${process.cwd()}`);
         syncProject();
     } catch (error) {
-        console.error(`❌ Cannot change directory: ${error.message}`);
+        console.error(`\u{1F6A8} Cannot change directory: ${error.message}`);
     }
 }
 
@@ -148,7 +148,7 @@ export function listDir(...args) {
             console.log(`${entry.name}${suffix}`);
         }
     } catch (error) {
-        console.error(`❌ Cannot list directory: ${error.message}`);
+        console.error(`\u{1F6A8} Cannot list directory: ${error.message}`);
     }
 }
 
@@ -196,7 +196,7 @@ export function pushd(directory) {
 
         if (directory === undefined) {
             if (directoryStack.length === 0) {
-                console.error('❌ pushd: no other directory');
+                console.error('\u{1F6A8} pushd: no other directory');
                 return;
             }
 
@@ -214,7 +214,7 @@ export function pushd(directory) {
         printDirectoryStack();
         syncProject();
     } catch (error) {
-        console.error(`❌ pushd: ${error.message}`);
+        console.error(`\u{1F6A8} pushd: ${error.message}`);
     }
 }
 
@@ -225,7 +225,7 @@ export function pushd(directory) {
  */
 export function popd() {
     if (directoryStack.length === 0) {
-        console.error('❌ popd: directory stack empty');
+        console.error('\u{1F6A8} popd: directory stack empty');
         return;
     }
 
@@ -237,6 +237,6 @@ export function popd() {
         printDirectoryStack();
         syncProject();
     } catch (error) {
-        console.error(`❌ popd: ${error.message}`);
+        console.error(`\u{1F6A8} popd: ${error.message}`);
     }
 }

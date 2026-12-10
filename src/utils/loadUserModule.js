@@ -445,16 +445,16 @@ async function rewriteCompiledImports(source, fromFile) {
 
 /**
  * Resolve a bare specifier from the user file, then from EtherShell.
- * `import.meta.resolve` always starts from this file, so the user project
- * is checked with `createRequire` first.
+ * `createRequire` follows the CommonJS `exports` condition, which is not
+ * what a normal `import` uses. Prefer the package `import` condition so a
+ * command loads the same build as running the file directly.
  * @param {string} spec
  * @param {string} fromFile
  * @returns {Promise<string|null>}
  */
 async function resolveBare(spec, fromFile) {
   try {
-    const resolved = createRequire(fromFile).resolve(spec);
-    return pathToFileURL(resolved).href;
+    return resolveEsmSpecifier(spec, fromFile);
   } catch {
     if (!PROVIDED_PACKAGES.has(packageRoot(spec))) return null;
     try {
@@ -463,6 +463,65 @@ async function resolveBare(spec, fromFile) {
       return null;
     }
   }
+}
+
+/**
+ * Resolve a bare specifier the way an ESM import from `fromFile` would.
+ * @param {string} spec
+ * @param {string} fromFile
+ * @returns {string} file URL
+ */
+function resolveEsmSpecifier(spec, fromFile) {
+  const req = createRequire(fromFile);
+  const cjsEntry = req.resolve(spec);
+  const pkgJson = findPackageJson(path.dirname(cjsEntry), packageRoot(spec));
+  if (!pkgJson) return pathToFileURL(cjsEntry).href;
+
+  const pkg = JSON.parse(fs.readFileSync(pkgJson, 'utf8'));
+  const root = packageRoot(spec);
+  const sub = spec === root ? '.' : `./${spec.slice(root.length + 1)}`;
+  const target = pickExport(pkg.exports?.[sub] ?? (sub === '.' ? pkg.module : null));
+
+  if (!target) return pathToFileURL(cjsEntry).href;
+  return pathToFileURL(path.resolve(path.dirname(pkgJson), target)).href;
+}
+
+/**
+ * package.json that owns `startDir`, walking up until the package name matches.
+ * @param {string} startDir
+ * @param {string} name
+ * @returns {string|null}
+ */
+function findPackageJson(startDir, name) {
+  let dir = startDir;
+  for (;;) {
+    const file = path.join(dir, 'package.json');
+    if (fs.existsSync(file)) {
+      try {
+        const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (!name || pkg.name === name) return file;
+      } catch {
+        return file;
+      }
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+/**
+ * Pick the ESM file from a package.json `exports` entry.
+ * @param {unknown} entry
+ * @returns {string|null}
+ */
+function pickExport(entry) {
+  if (!entry) return null;
+  if (typeof entry === 'string') return entry;
+  if (typeof entry !== 'object') return null;
+  if (entry.import) return pickExport(entry.import);
+  if (entry.default) return pickExport(entry.default);
+  return null;
 }
 
 /**

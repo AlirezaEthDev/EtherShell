@@ -99,6 +99,52 @@ export function reloadContracts() {
 }
 
 /**
+ * Bind every stored contract on the REPL after startup.
+ * The registry is already loaded from `contracts.json`. This only creates
+ * the proxies and assigns them by name, so `Main.name()` works again.
+ * It does not write `contracts.json` or `wallet2contract.json`.
+ * A record whose ABI cannot be read is skipped.
+ * @returns {Promise<void>}
+ */
+export async function bindStoredContracts() {
+    if (!r || contracts.length === 0) return;
+
+    let runner = provider;
+    const walletIndex = configFile?.defaultWallet?.index;
+    const account = Number.isInteger(walletIndex) ? allAccounts[walletIndex] : undefined;
+    if (account?.privateKey) {
+        runner = new ethers.Wallet(account.privateKey, provider);
+    }
+
+    for (const record of contracts) {
+        try {
+            if (!record?.name || !record?.address || !record?.abiPath) {
+                throw new Error('stored record is incomplete');
+            }
+            if (!fs.existsSync(record.abiPath)) {
+                throw new Error(`ABI not found at ${record.abiPath}`);
+            }
+            const abi = JSON.parse(fs.readFileSync(record.abiPath, 'utf8'));
+            const instance = new ethers.Contract(record.address, abi, runner);
+            const proxiedContract = createContractProxy(instance, provider, allAccounts);
+
+            proxiedContract._contractIndex = record.index;
+            proxiedContract._contractName = record.name;
+            proxiedContract._contractChain = record.chain;
+            proxiedContract._contractChainId = record.chainId;
+            proxiedContract._contractDeployType = record.deployType;
+            proxiedContract._contractProvider = provider;
+            proxiedContract._contractABIPath = record.abiPath;
+
+            r.context[record.name] = proxiedContract;
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            console.error(`\u{26A0}\u{FE0F}  Could not restore ${record?.name || 'contract'}: ${message}`);
+        }
+    }
+}
+
+/**
  * Report whether this address is already registered on this chain.
  * @private
  * @param {string} contractAddr - Contract address to compare.

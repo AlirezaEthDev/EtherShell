@@ -56,7 +56,7 @@ const {
     changeDefaultAccount,
     contractOf
 } = await import('../src/services/wallet.js');
-const { deploy, addContract, deleteContract } = await import('../src/services/addContracts.js');
+const { deploy, addContract, deleteContract, bindStoredContracts } = await import('../src/services/addContracts.js');
 const { getContracts } = await import('../src/services/contracts.js');
 const { getConfigInfo, getDefaultAccount } = await import('../src/services/configSync.js');
 const { addCmd, cmds, removeCmd, loadUserCommands } = await import('../src/services/userCommands.js');
@@ -92,6 +92,7 @@ export const r = repl.start({
 
 // Services reach the shell through this binding instead of importing cli.js.
 attachShell(r);
+await bindStoredContracts();
 
 // Network commands
 r.context.rpc = set;
@@ -146,7 +147,7 @@ r.context.removeContract = deleteContract;
 r.context.rmContract = deleteContract;
 
 // Directory
-r.context.where = currentDir;
+r.context.pwd = currentDir;
 r.context.cd = changeDir;
 r.context.ls = listDir;
 r.context.pushd = pushd;

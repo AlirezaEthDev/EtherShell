@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo/for-README.png" alt="The logo of EtherShell" width="300">
+  <img src="logo/Silver-with-text.png" alt="The logo of EtherShell" width="300">
 </p>
 
 <h1 align="center">🚀 BUILD A MORE OPEN WORLD 🚀</h1>

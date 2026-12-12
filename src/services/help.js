@@ -180,7 +180,7 @@ function box(title, lines, inner) {
 }
 
 /**
- * Introduce EtherShell and its creator in four equal-width boxes.
+ * Introduce EtherShell and its creator.
  * Links are clickable in terminals that support OSC 8.
  * @returns {void}
  * @example
@@ -192,6 +192,9 @@ export function about() {
     const email = 'alirezaethdev@gmail.com';
     const linkedin = 'https://www.linkedin.com/in/alireza-kiakojouri/';
     const x = 'https://x.com/AlirezaEthDev';
+    const discussions = 'https://github.com/AlirezaEthDev/EtherShell/discussions';
+    const discord = 'https://discord.gg/BVmphsKRP';
+    const youtube = 'https://www.youtube.com/@EtherShell-Official';
     const donate = '0xe4616582fb2966Ea9e0Aa054A95A2F6EA59357aC';
 
     const columns = process.stdout.columns || 80;
@@ -216,15 +219,21 @@ export function about() {
         `📦 npm     ${link(npm)}`,
     ], inner);
 
+    box('Communities', [
+        `💬 GitHub Discussions  ${link(discussions)}`,
+        `🎮 Discord             ${link(discord)}`,
+        `▶️ YouTube             ${link(youtube)}`,
+    ], inner);
+
     box('Contact', [
-        `✉️  E-mail    ${link(`mailto:${email}`, email)}`,
+        `✉️ E-mail    ${link(`mailto:${email}`, email)}`,
         `💼 LinkedIn  ${link(linkedin)}`,
         `𝕏  X         ${link(x)}`,
     ], inner);
 
     box('Donate', [
         `Address  ${donate}`,
-        `Donate with ❤️`,
+        `Any coin, any chain — thank you ❤️`,
     ], inner);
 }
 

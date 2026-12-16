@@ -193,7 +193,7 @@ export function about() {
     const linkedin = 'https://www.linkedin.com/in/alireza-kiakojouri/';
     const x = 'https://x.com/AlirezaEthDev';
     const discussions = 'https://github.com/AlirezaEthDev/EtherShell/discussions';
-    const discord = 'https://discord.gg/BVmphsKRP';
+    const discord = 'https://discord.gg/7968VAKQ3M';
     const youtube = 'https://www.youtube.com/@EtherShell-Official';
     const donate = '0xe4616582fb2966Ea9e0Aa054A95A2F6EA59357aC';
 
@@ -209,7 +209,7 @@ export function about() {
         '',
         `${BOLD}💡 The Birth of Idea${RESET}`,
         ...wrap(
-            'The idea for EtherShell emerged from a real project, where existing consoles such as Hardhat and Foundry were cumbersome for interacting with contracts. Hardhat\'s console requires writing a script each time: you define the contract and write ethers or viem commands, even to test one function. If that function changes, you have to redo it all. But does a project have only one function? Ah, what a nightmare!! Foundry\'s cast call needs no script, but every call needs the contract address, the full function signature, the arguments, and the RPC URL. What a badly designed command to live with in a real project! Both of these problems slow down development and can introduce errors into tests. In projects like this, which ate up his time, Alireza Kiakojouri said to himself, "I wish these consoles could figure out on their own which contract and which function I want to call!" At that moment, the idea for EtherShell was born!',
+            'Existing consoles require writing a script each time: you define the contract and write ethers or viem commands, even to test one function. If that function changes, you have to redo it all. But does a project have only one function? Ah, what a nightmare!! In projects like this, which ate up his time, Alireza Kiakojouri said to himself, "I wish these consoles could figure out on their own which contract and which function I want to call!" At that moment, the idea for EtherShell was born!',
             inner
         ),
     ], inner);

@@ -4,7 +4,6 @@
 
 <h1 align="center">🚀 BUILD A MORE OPEN WORLD 🚀</h1>
 <h1 align="center">Interactive Solidity Smart Contract Console</h1>
-<h3 align="center">☢️ WARNING: This package is in ALPHA testing, NOT production ready ☢️</h3>
 
 Interactive Node.js console for Solidity smart contract development. Write, compile, deploy, and manage smart contracts directly from the shell with an intuitive, Solidity-focused developer experience.
 
@@ -44,8 +43,8 @@ Interactive Node.js console for Solidity smart contract development. Write, comp
   - [5. Contract Interaction](#5-contract-interaction)
     - [View Contracts](#view-contracts)
     - [Call Contract Functions](#call-contract-functions)
-  - [6. Your Commands](#6-your-commands)
-  - [7. Directory Navigation](#7-directory-navigation)
+  - [6. Add Your Own Commands](#6-add-your-own-commands)
+  - [7. Move Between Projects](#7-move-between-projects)
   - [8. Help and About](#8-help-and-about)
   - [9. Exit EtherShell](#9-exit-ethershell)
 - [🎯 Complete Usage Example](#-complete-usage-example)
@@ -54,7 +53,7 @@ Interactive Node.js console for Solidity smart contract development. Write, comp
   - [Wallet Commands](#wallet-commands)
   - [Compiler Commands](#compiler-commands)
   - [Contract Commands](#contract-commands)
-  - [Your Commands](#your-commands)
+  - [Add Your Own Commands](#add-your-own-commands)
   - [Shell Commands](#shell-commands)
 - [🛠️ Setup for Development](#setup-for-development)
   - [Prerequisites](#prerequisites)
@@ -71,6 +70,8 @@ Interactive Node.js console for Solidity smart contract development. Write, comp
 - [🤝 Contributing](#-contributing)
 - [📄 License](#-license)
 - [💬 Support & Community](#-support--community)
+  - [Community](#community)
+  - [Contact](#contact)
 
 ## ✨ Features
 
@@ -86,9 +87,9 @@ Interactive Node.js console for Solidity smart contract development. Write, comp
 - **Node Signer Integration** – Derive the well-known Hardhat/Anvil accounts, store their keys locally as `node-managed`, and sign with them.
 - **TypeScript Code Generation** – Auto‑generate TypeScript types from ABIs into a `types/` directory under the build path.
 - **Gas Optimization Controls** – Configure optimizer enable flag, runs, and `viaIR`.
-- **Built-in Directory Commands** – Move around the file system with `where`, `cd`, `ls`, `pushd`, and `popd` without leaving the shell. `ls` hides names that start with `.` unless you pass `-force`.
+- **Move between projects** – Switch the working directory, and the project EtherShell is using, with `pwd`, `cd`, `ls`, `pushd`, and `popd` without leaving the shell. `ls` hides names that start with `.` unless you pass `-force`.
 - **Help and about** – `help` lists the commands. `about` introduces EtherShell, with clickable links and a donation address.
-- **Your own commands** – `addCmd` loads a JavaScript or TypeScript module from anywhere on disk and keeps it for every project.
+- **Add your own commands** – `addCmd` loads a JavaScript or TypeScript module from anywhere on disk and keeps it for every project.
 - **Persistent Configuration** – Store provider, default wallet, compiler settings, wallets, and contracts in the `./ethershell` directory. Downloaded compilers are cached in `./ethershell/compilers`.
 - **Comprehensive JSDoc** – Rich JSDoc comments for IDE autocompletion and type hints throughout the codebase.
 
@@ -667,7 +668,7 @@ The shell waits for Promises automatically, so do not type `await`. A state-chan
 
 The `data` option is ignored with a warning, because calldata is encoded automatically from the function call.
 
-### 6. Your Commands
+### 6. Add Your Own Commands
 
 A command EtherShell does not have can be added from a JavaScript or TypeScript file anywhere on disk. The same command is then available in every project.
 
@@ -692,20 +693,20 @@ EtherShell> rmCmd
 
 The file must export a function as `default`, `command`, or `run`. The name cannot match a built-in command. Saved commands live in `~/.ethershell/commands.json`, not in the project `./ethershell` folder.
 
-### 7. Directory Navigation
+### 7. Move Between Projects
 
-EtherShell includes small shell-style commands for moving around the file system.
+EtherShell can move between projects without leaving the shell. These commands change the working directory, and project data such as `./ethershell`, `./contracts`, and `./build` is read from wherever you are.
 
 | Command                | Description                                                              |
 |------------------------|--------------------------------------------------------------------------|
-| `where`                | Print the current working directory                                      |
+| `pwd`                  | Print the current working directory                                      |
 | `cd <path>`            | Change the current directory and print the new location                  |
 | `ls [path] [-force] [-hidden]` | List a directory: folders first (with a trailing `/`), then files, sorted by name. Names starting with `.` are hidden unless `-force` is set. `-hidden` lists only those names |
 | `pushd [path]`         | Save the current directory on a stack and move to `path`. With no argument it swaps with the most recently saved directory |
 | `popd`                 | Return to the most recently saved directory and remove it from the stack |
 
 ```text
-EtherShell> where
+EtherShell> pwd
 /home/me/my-project
 EtherShell> pushd ./contracts
 "/home/me/my-project/contracts" "/home/me/my-project"
@@ -866,7 +867,7 @@ Selecting contracts by name for `build` uses a quoted array: `build(path, ['Name
 | `contracts [index, address, or name]`                                     | List contracts or get one                     |
 | `depContOf <index or address>`                                            | List contracts recorded for a wallet          |
 
-### Your Commands
+### Add Your Own Commands
 
 | Command                              | Description                                              |
 |--------------------------------------|----------------------------------------------------------|
@@ -878,7 +879,7 @@ Selecting contracts by name for `build` uses a quoted array: `build(path, ['Name
 
 | Command          | Description                                      |
 |------------------|--------------------------------------------------|
-| `where`          | Print the current directory                      |
+| `pwd`            | Print the current directory                      |
 | `cd <path>`      | Change the current directory                     |
 | `ls [path] [-force] [-hidden]` | List a directory. `-force` includes names starting with `.`. `-hidden` lists only those |
 | `pushd [path]`   | Save the current directory and move to `path`    |
@@ -913,7 +914,7 @@ ethershell/
 │   │   ├── build.js            # Compiler pool, EVM target, build, flatten
 │   │   ├── configSync.js       # Load and save config.json, provider, compiler options
 │   │   ├── contracts.js        # contracts lookup
-│   │   ├── directory.js        # where, cd, ls, pushd, popd
+│   │   ├── directory.js        # pwd, cd, ls, pushd, popd
 │   │   ├── files.js            # clean
 │   │   ├── help.js             # help, about
 │   │   ├── network.js          # rpc, rpcInfo, defaultRpc
@@ -1139,13 +1140,23 @@ Contributions are welcome:
 
 ## 📄 License
 
-This project is licensed under the BUSL‑1.1 License – see the `LICENSE` file for details.
+This project is licensed under the MIT License – see the `LICENSE` file for details.
 
 ## 💬 Support & Community
 
+### Community
+
+- [GitHub Discussions](https://github.com/AlirezaEthDev/EtherShell/discussions)
+- [Discord](https://discord.gg/7968VAKQ3M)
+- [YouTube](https://www.youtube.com/@EtherShell-Official)
 - Issues: GitHub Issues
-- Questions: GitHub Discussions
 - Docs: This README and `ethershell-website.html`
+
+### Contact
+
+- E-mail: [alirezaethdev@gmail.com](mailto:alirezaethdev@gmail.com)
+- [LinkedIn](https://www.linkedin.com/in/alireza-kiakojouri/)
+- [X](https://x.com/AlirezaEthDev)
 
 ---
 

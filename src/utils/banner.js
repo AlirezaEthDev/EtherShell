@@ -15,13 +15,25 @@ const LOGO = Buffer.from(logoMark.b64, 'base64');
 const WORD = Buffer.from(wordMark.b64, 'base64');
 
 /**
+ * Wrap text in an OSC 8 terminal hyperlink.
+ * @param {string} text
+ * @param {string} url
+ * @returns {string}
+ */
+function link(text, url) {
+  return `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`;
+}
+
+/**
  * Visible columns of a string. ANSI sequences and variation selectors
  * take no columns. Emoji used by the banner take two.
  * @param {string} text
  * @returns {number}
  */
 function displayWidth(text) {
-  const plain = text.replace(/\x1b\[[0-9;]*m/g, '');
+  const plain = text
+    .replace(/\x1b\]8;;[^\x1b\x07]*(?:\x1b\\|\x07)/g, '')
+    .replace(/\x1b\[[0-9;]*m/g, '');
   let width = 0;
   for (const ch of plain) {
     const cp = ch.codePointAt(0);
@@ -190,10 +202,14 @@ export function bannerLines(cols, rows, options = {}) {
   const sloganC = paint(255, 255, 255, true);
   const madeC = paint(210, 214, 220, false);
   const devC = paint(168, 176, 188, false);
+  const handle = color
+    ? link('@AlirezaEthDev', 'https://github.com/AlirezaEthDev')
+    : '@AlirezaEthDev';
+
   const phrases = [
     ['🚀 BUILD A MORE OPEN WORLD 🚀', sloganC],
     ['Made with ❤️ for Solidity developers', madeC],
-    ['🛠️  Dev by Alireza Kiakojouri (@AlirezaEthDev)', devC],
+    [`🛠️  Dev by Alireza Kiakojouri (${handle})`, devC],
   ];
   const texts = phrases.flatMap(([line, painter]) => (
     wrap(line, width).map((part) => center(color ? painter(part) : part, width))

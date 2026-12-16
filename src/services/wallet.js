@@ -358,6 +358,7 @@ export function changeDefaultAccount(accPointer) {
             }
             allAccounts.push(newAccObj);
             accounts.push(newAccObj);
+            updateWalletJSON(allAccounts);
             setDefaultAccount(newAccObj);
         }
     

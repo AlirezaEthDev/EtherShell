@@ -11,7 +11,8 @@ import {
   build, 
   getSolc,
   resolveVersion,
-  EVM_VERSIONS 
+  EVM_VERSIONS,
+  compilersDir
 } from '../utils/builder.js';
 import fs from 'fs';
 import { 
@@ -76,9 +77,24 @@ export async function addCompiler(...versions) {
 export function removeCompiler(version) {
   const s = String(version).replace(/^v/, '');
   const c = configFile.compiler;
-  c.versions = c.versions.filter((v) => shortOf(v) !== s);
-  if (shortOf(c.version) === s) c.version = c.versions[0] ?? c.version;
+  const removed = [];
+  const seen = [...(c.versions || [])];
+  if (c.version) seen.push(c.version);
+  for (const full of seen) {
+    if (shortOf(full) === s && !removed.includes(full)) removed.push(full);
+  }
+  c.versions = (c.versions || []).filter((v) => shortOf(v) !== s);
+  if (c.version && shortOf(c.version) === s) c.version = c.versions[0] ?? c.version;
   save();
+  const stillUsed = new Set(c.versions);
+  if (c.version) stillUsed.add(c.version);
+  for (const full of removed) {
+    if (stillUsed.has(full)) continue;
+    for (const ext of ['.cjs', '.js']) {
+      const file = path.resolve(compilersDir, `soljson-${full}${ext}`);
+      if (fs.existsSync(file)) fs.unlinkSync(file);
+    }
+  }
 }
 
 /** Force a version for one file; call with no version to clear it */
@@ -159,6 +175,27 @@ export function getCompilerOptions() {
 }
 
 /**
+ * Persist a hand-edited `compiler.version` into `compiler.versions`.
+ * Build already uses that field. Without this, the pool never records it.
+ */
+async function rememberConfiguredCompiler() {
+  const c = configFile.compiler;
+  if (!c?.version) return;
+  const full = await resolveVersion(c.version);
+  if (!Array.isArray(c.versions)) c.versions = [];
+  let changed = false;
+  if (c.version !== full) {
+    c.version = full;
+    changed = true;
+  }
+  if (!c.versions.includes(full)) {
+    c.versions.push(full);
+    changed = true;
+  }
+  if (changed) save();
+}
+
+/**
  * Compile Solidity smart contract(s)
  * @param {string} [fullPath] - Path to a contract file or directory.
  *   With no path, a Foundry project (foundry.toml) compiles `./src`
@@ -174,6 +211,7 @@ export function getCompilerOptions() {
  */
 export async function compile(fullPath, selectedContracts, buildPath){
   try{
+    await rememberConfiguredCompiler();
     // Set default path if buildPath is undefined
     if(!buildPath){
       buildPath = compConfig.compilePath;

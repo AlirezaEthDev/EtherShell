@@ -189,6 +189,8 @@ function box(title, lines, inner) {
 export function about() {
     const project = 'https://github.com/AlirezaEthDev/EtherShell';
     const npm = 'https://www.npmjs.com/package/ethershell';
+    const website = 'https://ethershell.dev';
+    const github = 'https://github.com/AlirezaEthDev';
     const email = 'alirezaethdev@gmail.com';
     const linkedin = 'https://www.linkedin.com/in/alireza-kiakojouri/';
     const x = 'https://x.com/AlirezaEthDev';
@@ -201,9 +203,9 @@ export function about() {
     const inner = Math.min(76, Math.max(68, columns - 2));
 
     box('About', [
-        `${BOLD}🐚 EtherShell${RESET}`,
+        `${BOLD}🧑‍💻 Creator${RESET}`,
         ...wrap(
-            'An interactive Node.js console for Solidity smart contract development. Write, compile, deploy, and manage smart contracts directly from the shell with an intuitive, Solidity-focused developer experience.',
+            'Alireza Kiakojouri is Blockchain Developer with a passion for making web 3.0 development easier and cheaper. He works on smart contracts, DeFi, cross-chain architect, GameFi, DEX, secure digital assets.',
             inner
         ),
         '',
@@ -215,7 +217,8 @@ export function about() {
     ], inner);
 
     box('Links', [
-        `📦 GitHub  ${link(project)}`,
+        `🌐 Website ${link(website)}`,
+        `📦 Repo    ${link(project)}`,
         `📦 npm     ${link(npm)}`,
     ], inner);
 
@@ -226,6 +229,7 @@ export function about() {
     ], inner);
 
     box('Contact', [
+        `🐙 GitHub    ${link(github)}`,
         `✉️ E-mail    ${link(`mailto:${email}`, email)}`,
         `💼 LinkedIn  ${link(linkedin)}`,
         `𝕏  X         ${link(x)}`,

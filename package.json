@@ -1,7 +1,7 @@
 {
   "name": "ethershell",
   "license": "MIT",
-  "version": "1.0.0-alpha.14",
+  "version": "1.0.0",
   "description": "Interactive JavaScript console for Ethereum smart contract management",
   "author": "Alireza Kiakojouri (alirezaethdev@gmail.com)",
   "repository": {
@@ -11,7 +11,7 @@
   "bugs": {
     "url": "https://github.com/AlirezaEthDev/EtherShell/issues"
   },
-  "homepage": "https://github.com/AlirezaEthDev/EtherShell",
+  "homepage": "https://ethershell.dev",
   "type": "module",
   "bin": {
     "ethershell": "./bin/cli.js"
